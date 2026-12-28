@@ -39,6 +39,11 @@ function typeCheck(
     );
 }
 
+async function readCodeBlocks(path: string) {
+  const text = await Bun.file(`${root}/${path}`).text();
+  return Array.from(text.matchAll(/```ts\n(.*?)```/gs), ([, code]) => code);
+}
+
 test.each([true, false])("schemas work with strict: %p", (strict) => {
   const errors = typeCheck(
     {
@@ -71,6 +76,44 @@ test.each([true, false])("schemas work with strict: %p", (strict) => {
       `,
     },
     { strict },
+  );
+  expect(errors).toEqual([]);
+});
+
+test("the README example has no type errors", async () => {
+  const [iframe, parent] = await readCodeBlocks("README.md");
+  const errors = typeCheck(
+    {
+      "iframe.ts": iframe,
+      "parent.ts": parent,
+      "globals.d.ts": `
+        declare const blueButton: HTMLElement;
+        declare function onUserLoggedIn(listener: (user: { name: string }) => void): void;
+      `,
+    },
+    { strict: true },
+  );
+  expect(errors).toEqual([]);
+});
+
+test("the message port examples in the docs have no type errors", async () => {
+  const code = await Promise.all(
+    ["docs/1-rpc.md", "docs/3-bridging-transports.md"].map(readCodeBlocks),
+  );
+  const calls = code
+    .flat()
+    .join("\n")
+    .match(/createTransportFromMessagePort\([^)]*\)/g);
+  expect(calls).toHaveLength(4);
+  const errors = typeCheck(
+    {
+      "docs.ts": `
+        import { createTransportFromMessagePort } from "rpc-anywhere";
+        declare const iframe: HTMLIFrameElement;
+        ${calls?.join(";\n")};
+      `,
+    },
+    { strict: true },
   );
   expect(errors).toEqual([]);
 });

@@ -51,13 +51,17 @@ bridge.start();
 // renderer.ts
 createTransportBridge(
   createTransportFromElectronIpcRenderer(ipcRenderer),
-  createTransportFromMessagePort(window, iframe.contentWindow),
+  createTransportFromMessagePort(window, {
+    remotePort: iframe.contentWindow!,
+  }),
 );
 bridge.start();
 
 // iframe.ts
 const iframeRPC = createRPC<IframeSchema, ServerSchema>({
-  transport: createTransportFromMessagePort(window, window.parent),
+  transport: createTransportFromMessagePort(window, {
+    remotePort: window.parent,
+  }),
   // ...
 });
 ```

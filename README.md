@@ -197,7 +197,7 @@ async function main() {
     // wait for a connection with the iframe and
     // pass the transport to our RPC
     transport: await createIframeTransport(
-      document.getElementById("my-iframe"),
+      document.getElementById("my-iframe") as HTMLIFrameElement,
       { transportId: "my-rpc" },
     ),
   });
