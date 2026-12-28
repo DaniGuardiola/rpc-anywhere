@@ -49,7 +49,9 @@ export type RPCMessagePortTransportOptions = Pick<
    * It receives the
    * [`MessageEvent`](https://developer.mozilla.org/en-US/docs/Web/API/MessageEvent)
    * object as its only argument. For example, messages can be filtered
-   * based on `event.origin` or `event.source`.
+   * based on `event.origin` or `event.source`. Only messages sent to a window
+   * have them, so they are always empty in iframe transports, which use a
+   * private `MessageChannel`.
    */
   filter?(this: void, event: RPCMessageEvent): boolean;
 

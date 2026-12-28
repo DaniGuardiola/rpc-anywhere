@@ -125,8 +125,8 @@ export type RPCIframeTransportOptions = Omit<
  * process because it requires waiting for the iframe to load and signal that
  * it's ready to receive messages.
  *
- * The target iframe must use `createIframeParentTransport` with a matching
- * `transportId` or `filter` option (if set).
+ * The target iframe must use `createIframeParentTransport` with the same
+ * `transportId` (if set).
  *
  * Uses `MessageChannel` under the hood. [Learn more about the Channel Messaging
  * API on MDN.](https://developer.mozilla.org/en-US/docs/Web/API/Channel_Messaging_API/Using_channel_messaging)
@@ -231,8 +231,8 @@ export type RPCIframeParentTransportOptions = Omit<
  * is an asynchronous process because it requires waiting for the parent window
  * to connect to the iframe.
  *
- * The parent window must use `createIframeTransport` with a matching
- * `transportId` or `filter` option (if set).
+ * The parent window must use `createIframeTransport` with the same
+ * `transportId` (if set).
  *
  * Only the parent window can connect. If the iframe can be embedded by pages
  * that you don't trust, set the `allowedOrigin` option.
