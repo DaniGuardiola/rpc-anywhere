@@ -379,12 +379,29 @@ test("a request can have its own maxRequestTime", async () => {
 });
 
 test("maxRequestTime can be longer than what setTimeout supports", async () => {
-  const rpc = createRPC<Schema2>({
-    transport: { send() {} },
-    maxRequestTime: 2 ** 31,
-  });
-  const result = Promise.race([rpc.request.timesOut(), delay(50)]);
-  expect(await result).toBeUndefined();
+  const maxTimeout = 2 ** 31 - 1;
+  const delays: number[] = [];
+  let runTimeout = () => {};
+  const setTimeout = spyOn(globalThis, "setTimeout").mockImplementation(((
+    callback: () => void,
+    ms: number,
+  ) => {
+    delays.push(ms);
+    runTimeout = callback;
+  }) as unknown as typeof globalThis.setTimeout);
+  try {
+    const request = createRPC<Schema2>({
+      transport: { send() {} },
+      maxRequestTime: maxTimeout * 2 + 5,
+    }).request.timesOut();
+    runTimeout();
+    runTimeout();
+    expect(delays).toEqual([maxTimeout, maxTimeout, 5]);
+    runTimeout();
+    await expect(request).rejects.toThrow("timed out");
+  } finally {
+    setTimeout.mockRestore();
+  }
 });
 
 test("proxies can be returned from async functions", async () => {

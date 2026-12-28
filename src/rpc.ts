@@ -218,16 +218,17 @@ export function _createRPC<
         params,
       };
       requestListeners.set(requestId, { resolve, reject });
-      if (maxRequestTime !== Infinity)
-        requestTimeouts.set(
-          requestId,
-          setTimeout(
-            () => {
-              reject(new Error("RPC request timed out."));
-            },
-            Math.min(maxRequestTime, MAX_TIMEOUT),
-          ),
+      const startTimeout = (time: number) => {
+        const timeout = setTimeout(
+          () => {
+            if (time > MAX_TIMEOUT) startTimeout(time - MAX_TIMEOUT);
+            else reject(new Error("RPC request timed out."));
+          },
+          Math.min(time, MAX_TIMEOUT),
         );
+        requestTimeouts.set(requestId, timeout);
+      };
+      if (maxRequestTime !== Infinity) startTimeout(maxRequestTime);
       debugHooks.onSend?.(request);
       transport.send(request);
     }).finally(() => {
