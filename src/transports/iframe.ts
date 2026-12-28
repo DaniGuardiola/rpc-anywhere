@@ -2,26 +2,80 @@ import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
 } from "../index.js";
+import { type RPCTransport, type RPCTransportHandler } from "../types.js";
 
 const IFRAME_MSG_KEY = "[iframe-transport]";
 const IFRAME_READY_MSG = "[iframe-transport-ready]";
 
-async function waitForLoad(element: HTMLElement) {
-  const readyState = (element as HTMLIFrameElement).contentDocument?.readyState;
-  const location = (element as HTMLIFrameElement).contentWindow?.location.href;
-  return location !== "about:blank" && readyState === "complete"
-    ? Promise.resolve()
-    : new Promise((resolve) => element.addEventListener("load", resolve));
+const MIN_RETRY_DELAY = 50;
+const MAX_RETRY_DELAY = 60000;
+
+/**
+ * Whether the iframe is known to be loading. It can't be known if it is
+ * cross-origin, because `contentDocument` is `null` then.
+ */
+function isLoading({ contentDocument }: HTMLIFrameElement) {
+  return (
+    contentDocument !== null &&
+    (contentDocument.URL === "about:blank" ||
+      contentDocument.readyState !== "complete")
+  );
 }
 
-async function portReadyPromise(port: MessagePort) {
-  return new Promise<void>((resolve) => {
-    port.addEventListener("message", function ready(event) {
-      if (event.data === IFRAME_READY_MSG) {
-        port.removeEventListener("message", ready);
-        resolve();
+/**
+ * Connects to the iframe by sending it ports until it answers through one of
+ * them. A single port is not enough because there is no way to know whether
+ * the iframe is already listening.
+ */
+async function connectToIframe(
+  iframe: HTMLIFrameElement,
+  id: string | number,
+  targetOrigin: string,
+) {
+  return new Promise<MessagePort>((resolve, reject) => {
+    const ports: MessagePort[] = [];
+    let retryTimeout: ReturnType<typeof setTimeout>;
+    let loaded = false;
+
+    function handleLoad() {
+      loaded = true;
+      clearTimeout(retryTimeout);
+      sendPort(MIN_RETRY_DELAY);
+    }
+
+    function stop(connectedPort?: MessagePort) {
+      clearTimeout(retryTimeout);
+      iframe.removeEventListener("load", handleLoad);
+      for (const port of ports) if (port !== connectedPort) port.close();
+    }
+
+    function sendPort(retryDelay: number) {
+      retryTimeout = setTimeout(
+        () => sendPort(Math.min(retryDelay * 1.5, MAX_RETRY_DELAY)),
+        retryDelay,
+      );
+      loaded = loaded || !isLoading(iframe);
+      if (!loaded || !iframe.contentWindow) return;
+      const { port1, port2 } = new MessageChannel();
+      ports.push(port1);
+      port1.addEventListener("message", function ready(event) {
+        if (event.data !== IFRAME_READY_MSG) return;
+        port1.removeEventListener("message", ready);
+        stop(port1);
+        resolve(port1);
+      });
+      port1.start();
+      try {
+        const message = { [IFRAME_MSG_KEY]: id };
+        iframe.contentWindow.postMessage(message, targetOrigin, [port2]);
+      } catch (error) {
+        stop();
+        reject(error);
       }
-    });
+    }
+
+    iframe.addEventListener("load", handleLoad);
+    sendPort(MIN_RETRY_DELAY);
   });
 }
 
@@ -88,21 +142,28 @@ export async function createIframeTransport(
    * Options for the iframe transport.
    */
   options: RPCIframeTransportOptions = {},
-) {
-  const channel = new MessageChannel();
-  const { port1, port2 } = channel;
-  port1.start();
-  const transport = createTransportFromMessagePort(port1, options);
-  const readyPromise = portReadyPromise(port1);
-  await waitForLoad(iframe);
-  if (!iframe.contentWindow) throw new Error("Unexpected iframe state");
-  iframe.contentWindow.postMessage(
-    { [IFRAME_MSG_KEY]: options.transportId ?? "default" },
-    options.targetOrigin ?? "*",
-    [port2],
-  );
-  await readyPromise;
-  return transport;
+): Promise<RPCTransport> {
+  const { transportId = "default", targetOrigin = "*" } = options;
+  const port = await connectToIframe(iframe, transportId, targetOrigin);
+  const transport = createTransportFromMessagePort(port, options);
+
+  // the port is already started, so messages that arrive before there is a
+  // handler have to be kept
+  const earlyEvents: MessageEvent[] = [];
+  const keepEvent = (event: MessageEvent) => earlyEvents.push(event);
+  port.addEventListener("message", keepEvent);
+
+  return {
+    ...transport,
+    registerHandler(handler: RPCTransportHandler) {
+      port.removeEventListener("message", keepEvent);
+      transport.registerHandler?.(handler);
+      // wait until the code that is setting up the RPC has finished
+      queueMicrotask(() => {
+        for (const event of earlyEvents.splice(0)) port.dispatchEvent(event);
+      });
+    },
+  };
 }
 
 async function waitForInit(id: string | number) {
@@ -157,9 +218,6 @@ export async function createIframeParentTransport(
   options: RPCIframeParentTransportOptions = {},
 ) {
   const port = await waitForInit(options.transportId ?? "default");
-  port.start();
   port.postMessage(IFRAME_READY_MSG);
   return createTransportFromMessagePort(port, options);
 }
-
-// TODO: iframe transport tests.
