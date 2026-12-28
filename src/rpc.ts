@@ -21,6 +21,16 @@ import {
 const MAX_ID = 1e10;
 const DEFAULT_MAX_REQUEST_TIME = 1000;
 
+function getErrorMessage(error: unknown): string {
+  try {
+    const message = (error as { message?: unknown } | null)?.message;
+    return typeof message === "string" ? message : String(error);
+  } catch {
+    // Even reading a property or converting a thrown value can fail.
+    return "Unknown error";
+  }
+}
+
 function missingTransportMethodError(methods: string[], action: string) {
   const methodsString = methods.map((method) => `"${method}"`).join(", ");
   return new Error(
@@ -166,10 +176,10 @@ export function _createRPC<
       : []
   ): Promise<RPCRequestResponse<RemoteSchema["requests"], Method>> {
     const params = args[0];
+    const requestId = getRequestId();
     return new Promise((resolve, reject) => {
       if (!transport.send)
         throw missingTransportMethodError(["send"], "make requests");
-      const requestId = getRequestId();
       const request: _RPCRequestPacket = {
         type: "request",
         id: requestId,
@@ -181,12 +191,16 @@ export function _createRPC<
         requestTimeouts.set(
           requestId,
           setTimeout(() => {
-            requestTimeouts.delete(requestId);
             reject(new Error("RPC request timed out."));
           }, maxRequestTime),
         );
       debugHooks.onSend?.(request);
       transport.send(request);
+    }).finally(() => {
+      const timeout = requestTimeouts.get(requestId);
+      if (timeout != null) clearTimeout(timeout);
+      requestTimeouts.delete(requestId);
+      requestListeners.delete(requestId);
     }) as Promise<any>;
   }
 
@@ -419,12 +433,11 @@ export function _createRPC<
           payload: await requestHandler(method, params),
         };
       } catch (error) {
-        if (!(error instanceof Error)) throw error;
         response = {
           type: "response",
           id,
           success: false,
-          error: error.message,
+          error: getErrorMessage(error),
         };
       }
       debugHooks.onSend?.(response);
@@ -432,8 +445,6 @@ export function _createRPC<
       return;
     }
     if (message.type === "response") {
-      const timeout = requestTimeouts.get(message.id);
-      if (timeout != null) clearTimeout(timeout);
       const { resolve, reject } = requestListeners.get(message.id) ?? {};
       if (!message.success) reject?.(new Error(message.error));
       else resolve?.(message.payload);

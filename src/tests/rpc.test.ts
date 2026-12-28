@@ -36,6 +36,23 @@ test("requestProxy returns the right values", async () => {
   expect(response2).toBe(1234);
 });
 
+test("request() rejects with the message of a non-local failure", async () => {
+  const { rpc1, rpc2 } = createTestRPCs();
+  for (const [failure, message] of [
+    ["nope", "nope"],
+    [{ message: "other realm" }, "other realm"],
+    [null, "null"],
+    [Object.create(null), "Unknown error"],
+  ] as const) {
+    rpc2.setRequestHandler(() => {
+      throw failure;
+    });
+    await expect(rpc1.request("method2", { b: "hello" })).rejects.toThrow(
+      message,
+    );
+  }
+});
+
 test("request() times out for methods that take too long", async () => {
   const { rpc1 } = createTestRPCs();
   const initialTime = Date.now();
