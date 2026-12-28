@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-unused-expressions, @typescript-eslint/require-await */
 import { createRPCRequestHandler } from "../src/create-request-handler.ts";
-import { createRPC } from "../src/create-rpc.ts";
+import { createRPC, createServerRPC } from "../src/create-rpc.ts";
 import { type EmptyRPCSchema, type RPCSchema } from "../src/types.ts";
 
 type ExampleSchema = RPCSchema<{
@@ -521,6 +521,19 @@ createRPC<NoMessagesSchema>({
   maxRequestTime: 2000,
   requestHandler: {},
 });
+
+// -----------
+
+const serverRPC = createServerRPC<RequestsAndMessagesSchema>({
+  requestHandler: {},
+});
+
+serverRPC.setRequestHandler({});
+serverRPC.send.message();
+// @ts-expect-error - Expected error.
+serverRPC.request;
+// @ts-expect-error - Expected error.
+serverRPC.addMessageListener;
 
 // createRPCRequestHandler and schema inference
 // --------------------------------------------

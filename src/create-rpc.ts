@@ -44,6 +44,6 @@ export function createServerRPC<Schema extends RPCSchema = RPCSchema>(
    * The options that will be used to configure the RPC instance.
    */
   options: RPCOptions<Schema, EmptyRPCSchema>,
-) {
+): RPC<Schema, EmptyRPCSchema> {
   return _createRPC<Schema, EmptyRPCSchema>(options);
 }
