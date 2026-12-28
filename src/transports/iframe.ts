@@ -7,75 +7,47 @@ import { type RPCTransport, type RPCTransportHandler } from "../types.js";
 const IFRAME_MSG_KEY = "[iframe-transport]";
 const IFRAME_READY_MSG = "[iframe-transport-ready]";
 
-const MIN_RETRY_DELAY = 50;
-const MAX_RETRY_DELAY = 60000;
-
 /**
- * Whether the iframe is known to be loading. It can't be known if it is
- * cross-origin, because `contentDocument` is `null` then.
- */
-function isLoading({ contentDocument }: HTMLIFrameElement) {
-  return (
-    contentDocument !== null &&
-    (contentDocument.URL === "about:blank" ||
-      contentDocument.readyState !== "complete")
-  );
-}
-
-/**
- * Connects to the iframe by sending it ports until it answers through one of
- * them. A single port is not enough because there is no way to know whether
- * the iframe is already listening.
+ * Sends a port to the iframe when it loads, and resolves with it when the
+ * iframe answers. If the iframe is cross-origin there is no way to know if it
+ * has already loaded, so it also sends one right away.
  */
 async function connectToIframe(
   iframe: HTMLIFrameElement,
   id: string | number,
   targetOrigin: string,
 ) {
+  const { contentDocument, contentWindow } = iframe;
+  const isCrossOrigin = contentWindow !== null && contentDocument === null;
+  const hasLoaded =
+    contentDocument?.readyState === "complete" &&
+    contentDocument.URL !== "about:blank";
+  const ports: MessagePort[] = [];
+
   return new Promise<MessagePort>((resolve, reject) => {
-    const ports: MessagePort[] = [];
-    let retryTimeout: ReturnType<typeof setTimeout>;
-    let loaded = false;
-
-    function handleLoad() {
-      loaded = true;
-      clearTimeout(retryTimeout);
-      sendPort(MIN_RETRY_DELAY);
-    }
-
-    function stop(connectedPort?: MessagePort) {
-      clearTimeout(retryTimeout);
-      iframe.removeEventListener("load", handleLoad);
-      for (const port of ports) if (port !== connectedPort) port.close();
-    }
-
-    function sendPort(retryDelay: number) {
-      retryTimeout = setTimeout(
-        () => sendPort(Math.min(retryDelay * 1.5, MAX_RETRY_DELAY)),
-        retryDelay,
-      );
-      loaded = loaded || !isLoading(iframe);
-      if (!loaded || !iframe.contentWindow) return;
+    function sendPort() {
       const { port1, port2 } = new MessageChannel();
       ports.push(port1);
       port1.addEventListener("message", function ready(event) {
         if (event.data !== IFRAME_READY_MSG) return;
         port1.removeEventListener("message", ready);
-        stop(port1);
+        iframe.removeEventListener("load", sendPort);
+        for (const port of ports) if (port !== port1) port.close();
         resolve(port1);
       });
       port1.start();
       try {
+        if (!iframe.contentWindow) throw new Error("Unexpected iframe state");
         const message = { [IFRAME_MSG_KEY]: id };
         iframe.contentWindow.postMessage(message, targetOrigin, [port2]);
       } catch (error) {
-        stop();
+        iframe.removeEventListener("load", sendPort);
         reject(error);
       }
     }
 
-    iframe.addEventListener("load", handleLoad);
-    sendPort(MIN_RETRY_DELAY);
+    if (!hasLoaded) iframe.addEventListener("load", sendPort, { once: true });
+    if (hasLoaded || isCrossOrigin) sendPort();
   });
 }
 

@@ -59,13 +59,13 @@ test("connects to a cross-origin iframe that has already loaded", async () => {
   expect(await createRPC<Schema>({ transport }).request("hi")).toBe("hi");
 });
 
-test("connects to an iframe that starts listening late", async () => {
-  const transport = createIframeTransport(createMockIframe(), {
-    transportId: "late",
-  });
-  await delay(100);
-  await createIframeParentTransport({ transportId: "late" });
+test("connects to a cross-origin iframe that is still loading", async () => {
+  const iframe = createMockIframe();
+  const transport = createIframeTransport(iframe, { transportId: "slow" });
+  const childTransport = createIframeParentTransport({ transportId: "slow" });
+  iframe.dispatchEvent(new Event("load"));
   await transport;
+  await childTransport;
 });
 
 test("waits for a same-origin iframe to load", async () => {
