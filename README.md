@@ -55,7 +55,7 @@ There is also [a demo with an iframe](https://rpc-anywhere.dio.la/).
 npm install rpc-anywhere
 ```
 
-It is 2.4 kB, minified and gzipped, with every transport included. Bundlers leave out the ones you don't use. It has no dependencies. It is ESM only, and if you use it in Node.js, it needs version 22.12 or later.
+It is 2.5 kB, minified and gzipped, with every transport included. Bundlers leave out the ones you don't use. It has no dependencies. It is ESM only, and if you use it in Node.js, it needs version 22.12 or later.
 
 ## Both ways
 

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
+import { createIframeTransport } from "../src/index.ts";
 import child from "./iframe/child.html";
 import type { ChildSchema } from "./iframe/child.ts";
 import parent from "./iframe/parent.html";
@@ -154,6 +155,31 @@ test("message ports from another window are started", async () => {
     const transport = rpcAnywhere.createTransportFromMessagePort(port2);
     return await rpcAnywhere.createRPC<ChildSchema>({ transport }).request.hi();
   });
+  expect(response).toBe("hi");
+});
+
+test("waits for a same-origin iframe that is half loaded", () => {
+  let sent = 0;
+  const iframe = Object.assign(new EventTarget(), {
+    contentDocument: { URL: childUrls["same-origin"], readyState: "loading" },
+    contentWindow: { postMessage: () => sent++ },
+  });
+  void createIframeTransport(iframe);
+  expect(sent).toBe(0);
+  iframe.dispatchEvent(new Event("load"));
+  expect(sent).toBe(1);
+});
+
+test("connects again after a connected cross-origin iframe loads another page", async () => {
+  const response = await inParent(async (src) => {
+    const iframe = addIframe(src);
+    await loadOf(iframe);
+    await rpcAnywhere.createIframeTransport(iframe);
+    iframe.src = `${src}?another`;
+    await loadOf(iframe);
+    const transport = await rpcAnywhere.createIframeTransport(iframe);
+    return await rpcAnywhere.createRPC<ChildSchema>({ transport }).request.hi();
+  }, childUrls["cross-origin"]);
   expect(response).toBe("hi");
 });
 

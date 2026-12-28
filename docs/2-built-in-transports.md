@@ -56,9 +56,9 @@ const rpc = createRPC<IframeSchema, ParentSchema>({
 });
 ```
 
-Both functions return a promise that resolves when the two ends are connected. The page can call `createIframeTransport` at any time, but the iframe has to call `createIframeParentTransport` before it finishes loading, for example at the top level of its script. If it calls it later, or never, the promise in the page stays pending.
+Both functions return a promise that resolves when the two ends are connected. The page can call `createIframeTransport` at any time, but the iframe has to call `createIframeParentTransport` before it finishes loading, for example at the top level of its script. If it calls it later, the promise in the page can stay pending.
 
-If there is more than one connection with the same iframe, give each one its own `transportId`.
+If there is more than one connection with the same iframe, give each one its own `transportId`. If the code that connects runs in a window that is not the direct parent of the iframe, for example because the iframe is in a popup, use [`createTransportFromMessagePort`](#message-ports-windows-and-service-workers) instead.
 
 ### Security
 
