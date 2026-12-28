@@ -11,6 +11,7 @@ import {
   type RPCMessagesProxy,
   type RPCRequestHandler,
   type RPCRequestHandlerFn,
+  type RPCRequestOptions,
   type RPCRequestResponse,
   type RPCRequestsProxy,
   type RPCSchema,
@@ -159,7 +160,8 @@ export function _createRPC<
   // options
   // -------
 
-  const { maxRequestTime = DEFAULT_MAX_REQUEST_TIME } = options;
+  const { maxRequestTime: defaultMaxRequestTime = DEFAULT_MAX_REQUEST_TIME } =
+    options;
   if (options.transport) setTransport(options.transport);
   if (options.requestHandler) setRequestHandler(options.requestHandler);
   if (options._debugHooks) _setDebugHooks(options._debugHooks);
@@ -186,11 +188,17 @@ export function _createRPC<
     method: Method,
     ...args: "params" extends keyof RemoteSchema["requests"][Method]
       ? undefined extends RemoteSchema["requests"][Method]["params"]
-        ? [params?: RemoteSchema["requests"][Method]["params"]]
-        : [params: RemoteSchema["requests"][Method]["params"]]
-      : []
+        ? [
+            params?: RemoteSchema["requests"][Method]["params"],
+            options?: RPCRequestOptions,
+          ]
+        : [
+            params: RemoteSchema["requests"][Method]["params"],
+            options?: RPCRequestOptions,
+          ]
+      : [params?: undefined, options?: RPCRequestOptions]
   ): Promise<RPCRequestResponse<RemoteSchema["requests"], Method>> {
-    const params = args[0];
+    const [params, { maxRequestTime = defaultMaxRequestTime } = {}] = args;
     const requestId = getRequestId();
     return new Promise((resolve, reject) => {
       if (!transport.send)

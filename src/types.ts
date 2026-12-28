@@ -262,6 +262,17 @@ export type RPCRequestSchemaFromHandler<
 };
 
 /**
+ * Options for a single request.
+ */
+export type RPCRequestOptions = {
+  /**
+   * The maximum time to wait for a response, in milliseconds. It replaces the
+   * `maxRequestTime` option of the RPC instance for this request.
+   */
+  maxRequestTime?: number;
+};
+
+/**
  * A request proxy that allows calling requests as methods.
  */
 export type RPCRequestsProxy<RequestsSchema extends RPCRequestsSchema> = {

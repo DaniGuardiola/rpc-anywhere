@@ -352,6 +352,32 @@ test("proxy object works for requests and messages", async () => {
   expect(received2).toBe(2);
 });
 
+test("a request can have its own maxRequestTime", async () => {
+  const slowRequest = (
+    options: { maxRequestTime?: number },
+    requestOptions?: { maxRequestTime?: number },
+  ) => {
+    const { port1, port2 } = new MessageChannel();
+    createRPC<Schema2>({
+      transport: createTransportFromMessagePort(port1),
+      requestHandler: { method2: ({ b }) => delay(50).then(() => b) },
+    });
+    return createRPC<Schema2>({
+      transport: createTransportFromMessagePort(port2),
+      ...options,
+    }).request("method2", { b: "hello" }, requestOptions);
+  };
+  const timedOut = "timed out";
+  await expect(slowRequest({ maxRequestTime: 10 })).rejects.toThrow(timedOut);
+  await expect(slowRequest({}, { maxRequestTime: 10 })).rejects.toThrow(
+    timedOut,
+  );
+  for (const maxRequestTime of [500, Infinity])
+    expect(await slowRequest({ maxRequestTime: 10 }, { maxRequestTime })).toBe(
+      "hello",
+    );
+});
+
 test("maxRequestTime can be longer than what setTimeout supports", async () => {
   const rpc = createRPC<Schema2>({
     transport: { send() {} },
@@ -410,4 +436,3 @@ test("messages that were not sent by an RPC are ignored", async () => {
 });
 
 // TODO: find a way to run these tests with all actual transports too.
-// TODO: maxRequestTime tests.

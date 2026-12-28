@@ -262,6 +262,17 @@ rpc.request("method4", "hello");
 // @ts-expect-error - Expected error.
 rpc.request.method4("hello");
 
+// - request options
+
+rpc.request("method1", { a: 1, b: "2" }, { maxRequestTime: 1 });
+rpc.request("method3", "hello", { maxRequestTime: 1 });
+rpc.request("method3", undefined, { maxRequestTime: 1 });
+rpc.request("method4", undefined, { maxRequestTime: 1 });
+// @ts-expect-error - Expected error.
+rpc.request("method1", { a: 1, b: "2" }, { unknown: 1 });
+// @ts-expect-error - Expected error.
+rpc.request("method4", { maxRequestTime: 1 });
+
 // - request return types
 
 (await rpc.request("method1", { a: 1, b: "2" })) satisfies number;
