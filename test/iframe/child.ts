@@ -11,7 +11,6 @@ export type ChildSchema = RPCSchema<{
 }>;
 
 const params = new URLSearchParams(location.search);
-await delay(Number(params.get("connectAfter")));
 const allowedOrigin = params.getAll("allowedOrigin");
 const transport = await createIframeParentTransport(
   allowedOrigin.length > 0 ? { allowedOrigin } : {},

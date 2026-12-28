@@ -1,14 +1,15 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
-import type * as RPCAnywhere from "../src/index.ts";
 import child from "./iframe/child.html";
 import type { ChildSchema } from "./iframe/child.ts";
 import parent from "./iframe/parent.html";
-import type { delay as Delay } from "./utils.ts";
+import type { Helpers } from "./iframe/parent.ts";
 
 // set by the parent page, for the functions that run in it
-declare const rpcAnywhere: typeof RPCAnywhere;
-declare const delay: typeof Delay;
-declare function addIframe(src: string): HTMLIFrameElement;
+declare const rpcAnywhere: Helpers["rpcAnywhere"];
+declare const delay: Helpers["delay"];
+declare const addIframe: Helpers["addIframe"];
+declare const addOtherIframe: Helpers["addOtherIframe"];
+declare const loadOf: Helpers["loadOf"];
 
 const serve = () =>
   Bun.serve({
@@ -49,8 +50,6 @@ function inParent<Args extends unknown[], Result>(
 test.each([
   ["same-origin", ""],
   ["cross-origin", ""],
-  ["same-origin", "?connectAfter=200"],
-  ["cross-origin", "?connectAfter=200"],
   ["same-origin", "?createRPCAfter=200"],
   ["cross-origin", "?createRPCAfter=200"],
 ] as const)("connects to a %s iframe (%p)", async (type, params) => {
@@ -64,7 +63,7 @@ test.each([
 test("connects to a cross-origin iframe that has already loaded", async () => {
   const response = await inParent(async (src) => {
     const iframe = addIframe(src);
-    await new Promise((resolve) => iframe.addEventListener("load", resolve));
+    await loadOf(iframe);
     const transport = await rpcAnywhere.createIframeTransport(iframe);
     return await rpcAnywhere.createRPC<ChildSchema>({ transport }).request.hi();
   }, childUrls["cross-origin"]);
@@ -111,10 +110,61 @@ test("keeps what the iframe sends before the parent creates its RPC", async () =
   expect(received).toEqual(["first", "second"]);
 });
 
+test("the filter gets the original event of messages that arrive early", async () => {
+  const trusted = await inParent(async (src) => {
+    const trusted: boolean[] = [];
+    const transport = await rpcAnywhere.createIframeTransport(addIframe(src), {
+      filter({ isTrusted }: MessageEvent) {
+        trusted.push(isTrusted);
+        return true;
+      },
+    });
+    await delay(100);
+    await rpcAnywhere.createRPC<ChildSchema>({ transport }).request.hi();
+    return trusted;
+  }, childUrls["cross-origin"]);
+  expect(trusted).toEqual([true, true, true]);
+});
+
+test("message ports from another window are started", async () => {
+  const response = await inParent(async () => {
+    const { contentWindow } = await addOtherIframe();
+    const { port1, port2 } = new (
+      contentWindow as Window & typeof globalThis
+    ).MessageChannel();
+    rpcAnywhere.createRPC<ChildSchema>({
+      transport: rpcAnywhere.createTransportFromMessagePort(port1),
+      requestHandler: { hi: () => "hi" },
+    });
+    const transport = rpcAnywhere.createTransportFromMessagePort(port2);
+    return await rpcAnywhere.createRPC<ChildSchema>({ transport }).request.hi();
+  });
+  expect(response).toBe("hi");
+});
+
+test("an old call doesn't connect to a new same-origin page", async () => {
+  const connected = await inParent(async (src) => {
+    const connected: string[] = [];
+    const connect = (name: string) =>
+      rpcAnywhere
+        .createIframeTransport(iframe)
+        .then(() => connected.push(name));
+    const iframe = await addOtherIframe();
+    void connect("old");
+    iframe.removeAttribute("srcdoc");
+    iframe.src = src;
+    await loadOf(iframe);
+    await delay(100);
+    await connect("new");
+    return connected;
+  }, childUrls["same-origin"]);
+  expect(connected).toEqual(["new"]);
+});
+
 test("the iframe only accepts connections from its parent", async () => {
   const result = await inParent(async (src) => {
     const iframe = addIframe(src);
-    await new Promise((resolve) => iframe.addEventListener("load", resolve));
+    await loadOf(iframe);
     const sibling = document.createElement("iframe");
     sibling.srcdoc = `<script>
       const { port1, port2 } = new MessageChannel();
@@ -154,7 +204,7 @@ test("the iframe only accepts connections from the allowed origins", async () =>
 test("the iframe ignores other messages while it waits", async () => {
   const errors = await inParent(async (src) => {
     const iframe = addIframe(src);
-    await new Promise((resolve) => iframe.addEventListener("load", resolve));
+    await loadOf(iframe);
     const errors: string[] = [];
     iframe.contentWindow!.addEventListener("error", ({ message }) =>
       errors.push(message),

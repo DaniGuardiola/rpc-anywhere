@@ -6,15 +6,21 @@ import { type RPCSchema } from "../src/types.ts";
 
 type Schema = RPCSchema<{ requests: { hi: { response: string } } }>;
 
-test("ports are started when the handler is registered", () => {
-  const { port1 } = new MessageChannel();
+test.each(["this", "another"])("ports from %s window are started", (from) => {
   // unlike browsers, Bun also starts ports in `addEventListener`
-  const start = spyOn(port1, "start");
-  const transport = createTransportFromMessagePort(port1);
-  expect(start).not.toHaveBeenCalled();
-  transport.registerHandler?.(() => {});
-  expect(start).toHaveBeenCalledTimes(1);
-  port1.close();
+  const start = spyOn(MessagePort.prototype, "start");
+  try {
+    const { port1 } = new MessageChannel();
+    if (from === "another")
+      Object.setPrototypeOf(port1, Object.create(EventTarget.prototype));
+    const transport = createTransportFromMessagePort(port1);
+    expect(start).not.toHaveBeenCalled();
+    transport.registerHandler?.(() => {});
+    expect(start).toHaveBeenCalledTimes(1);
+    MessagePort.prototype.close.call(port1);
+  } finally {
+    start.mockRestore();
+  }
 });
 
 test("an unrelated `start` function is not called", () => {

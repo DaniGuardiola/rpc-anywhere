@@ -56,7 +56,7 @@ const rpc = createRPC<IframeSchema, ParentSchema>({
 });
 ```
 
-Both functions return a promise that resolves when the two ends are connected. The order doesn't matter: the page keeps trying until the iframe answers. If it never does, the promise stays pending.
+Both functions return a promise that resolves when the two ends are connected. The page can call `createIframeTransport` at any time, but the iframe has to call `createIframeParentTransport` before it finishes loading, for example at the top level of its script. If it calls it later, or never, the promise in the page stays pending.
 
 If there is more than one connection with the same iframe, give each one its own `transportId`.
 
