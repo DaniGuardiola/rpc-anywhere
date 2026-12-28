@@ -1,6 +1,10 @@
 import { expect, mock, spyOn, test } from "bun:test";
 
+import { createRPC } from "../create-rpc.js";
 import { createTransportFromMessagePort } from "../transports/message-port.js";
+import { type RPCSchema } from "../types.js";
+
+type Schema = RPCSchema<{ requests: { hi: { response: string } } }>;
 
 test("ports are started when the handler is registered", () => {
   const { port1 } = new MessageChannel();
@@ -20,4 +24,18 @@ test("an unrelated `start` function is not called", () => {
     fakeWindow as unknown as Window,
   ).registerHandler?.(() => {});
   expect(start).not.toHaveBeenCalled();
+});
+
+test.each([0, "", 1, "id"])("transportId %p works", async (transportId) => {
+  const { port1, port2 } = new MessageChannel();
+  createRPC<Schema>({
+    transport: createTransportFromMessagePort(port1, { transportId }),
+    requestHandler: { hi: () => "hi" },
+  });
+  const client = createRPC<Schema>({
+    transport: createTransportFromMessagePort(port2, { transportId }),
+    maxRequestTime: 200,
+  });
+  expect(await client.request("hi")).toBe("hi");
+  port1.close();
 });
