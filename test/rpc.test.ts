@@ -418,10 +418,15 @@ test("requests can't call what every object inherits", async () => {
 test("messages that were not sent by an RPC are ignored", async () => {
   let handler: RPCTransportHandler | undefined;
   const received: unknown[] = [];
-  createRPC<Schema1, Schema2>({
-    transport: { registerHandler: (newHandler) => (handler = newHandler) },
+  const rpc = createRPC<Schema1, Schema2>({
+    transport: {
+      send() {},
+      registerHandler: (newHandler) => (handler = newHandler),
+    },
     _debugHooks: { onReceive: (packet) => received.push(packet) },
-  }).addMessageListener("*", (name) => received.push(name));
+  });
+  rpc.addMessageListener("*", (name) => received.push(name));
+  const request = rpc.request.method2({ b: "hello" });
 
   for (const message of [
     null,
@@ -430,7 +435,13 @@ test("messages that were not sent by an RPC are ignored", async () => {
     {},
     { type: "message" },
     { type: "other", id: 1 },
+    { type: "request", id: 1 },
+    { type: "response", id: 1, result: "from something else" },
+    { type: "response", id: "1", success: true },
   ])
     await Promise.resolve(handler?.(message));
   expect(received).toEqual([]);
+
+  handler?.({ type: "response", id: 1, success: true, payload: "hello" });
+  expect(await request).toBe("hello");
 });

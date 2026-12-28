@@ -34,14 +34,22 @@ function getErrorMessage(error: unknown): string {
 }
 
 /**
- * Whether a message was sent by an RPC instance. Transports can also receive
- * messages from other code, for example when they share a window.
+ * Whether a message looks like the ones that RPC instances send. Transports can
+ * also receive messages from other code, for example when they share a window.
  */
 function isRPCPacket(message: any) {
-  return (
-    ["request", "response", "message"].includes(message?.type) &&
-    "id" in message
-  );
+  switch (message?.type) {
+    case "request":
+      return "id" in message && "method" in message;
+    case "response":
+      return (
+        typeof message.id === "number" && typeof message.success === "boolean"
+      );
+    case "message":
+      return "id" in message;
+    default:
+      return false;
+  }
 }
 
 function missingTransportMethodError(methods: string[], action: string) {

@@ -26,7 +26,7 @@ All of them have these two options. You only need them when something else sends
 - `transportId`: a string or a number that is added to every message. Messages without it are ignored, so it has to be the same in both ends.
 - `filter`: a function that is called for every message, and returns `false` to ignore it. It receives the [`MessageEvent`](https://developer.mozilla.org/en-US/docs/Web/API/MessageEvent), except in browser extensions, where it receives the message and the port.
 
-Messages that don't come from RPC Anywhere are always ignored.
+Messages that don't look like the ones from RPC Anywhere are always ignored. But if other code uses the same format, like another RPC on the same window, you need one of these options.
 
 ## Iframes
 
