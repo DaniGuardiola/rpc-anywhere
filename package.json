@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "prepare": "tshy",
-    "publish": "changeset publish",
+    "release": "changeset publish",
     "test": "bun test src/tests",
     "build-demo:js": "bun build demo/*.ts --outdir ./demo",
     "build-demo:css": "tailwindcss -i demo/tailwind.css -o demo/style.css",
