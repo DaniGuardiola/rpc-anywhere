@@ -3,7 +3,7 @@
 import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
-} from "./message-port.js";
+} from "./message-port.ts";
 
 /**
  * Options for the worker transport.

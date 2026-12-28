@@ -4,8 +4,8 @@ import {
   rpcTransportMessageIn,
   rpcTransportMessageOut,
   type RPCTransportOptions,
-} from "../transport-utils.js";
-import { type RPCTransport } from "../types.js";
+} from "../transport-utils.ts";
+import { type RPCTransport } from "../types.ts";
 
 type Port = Browser.Runtime.Port | Chrome.runtime.Port;
 
@@ -44,16 +44,16 @@ export function createTransportFromBrowserRuntimePort(
    */
   options: RPCBrowserRuntimePortTransportOptions = {},
 ): RPCTransport {
-  const { transportId, filter } = options;
+  const { filter } = options;
   let transportHandler: ((message: any, port: Port) => void) | undefined;
   return {
     send(data) {
-      port.postMessage(rpcTransportMessageOut(data, { transportId }));
+      port.postMessage(rpcTransportMessageOut(data, options));
     },
     registerHandler(handler) {
       transportHandler = (message, port) => {
         const [ignore, data] = rpcTransportMessageIn(message, {
-          transportId,
+          ...options,
           filter: () => filter?.(message, port as Browser.Runtime.Port),
         });
         if (ignore) return;

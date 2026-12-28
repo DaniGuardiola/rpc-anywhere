@@ -16,7 +16,7 @@ import {
   type RPCSchema,
   type RPCTransport,
   type WildcardRPCMessageHandlerFn,
-} from "./types.js";
+} from "./types.ts";
 
 const MAX_ID = 1e10;
 const DEFAULT_MAX_REQUEST_TIME = 1000;

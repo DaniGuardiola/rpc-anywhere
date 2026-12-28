@@ -2,19 +2,19 @@ import { runInNewContext } from "node:vm";
 
 import { expect, spyOn, test } from "bun:test";
 
-import { createRPC } from "../create-rpc.js";
-import { createTransportFromMessagePort } from "../transports/message-port.js";
+import { createRPC } from "../src/create-rpc.ts";
+import { createTransportFromMessagePort } from "../src/transports/message-port.ts";
 import {
   type RPCMessageHandlerFn,
   type WildcardRPCMessageHandlerFn,
-} from "../types.js";
+} from "../src/types.ts";
 import {
   createTestRPCs,
   DEFAULT_MAX_TIME,
   delay,
   type Schema2,
   TIMEOUT_ACCEPTABLE_MARGIN,
-} from "./utils.js";
+} from "./utils.ts";
 
 test("request() returns the right values", async () => {
   const { rpc1, rpc2 } = createTestRPCs();

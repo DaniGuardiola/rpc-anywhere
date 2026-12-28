@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
-import { createRPC } from "../create-rpc.js";
+import { createRPC } from "../src/create-rpc.ts";
 import {
   createIframeParentTransport,
   createIframeTransport,
-} from "../transports/iframe.js";
-import { type RPCSchema } from "../types.js";
-import { delay } from "./utils.js";
+} from "../src/transports/iframe.ts";
+import { type RPCSchema } from "../src/types.ts";
+import { delay } from "./utils.ts";
 
 type Schema = RPCSchema<{
   requests: { hi: { response: string } };

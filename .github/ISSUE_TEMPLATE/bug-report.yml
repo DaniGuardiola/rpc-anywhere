@@ -1,0 +1,24 @@
+name: 🐛 Report a bug
+description: Something doesn't work as it should
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can I reproduce it?
+      description: A small code example, or a link to a repo or sandbox.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of the package, and of anything else that matters (Node.js, Bun, browser).
+    validations:
+      required: true

@@ -1,4 +1,4 @@
-import { type RPCRequestHandlerObject } from "./types.js";
+import { type RPCRequestHandlerObject } from "./types.ts";
 
 /**
  * Creates a typed RPC request handler in "object" form.

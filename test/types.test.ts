@@ -1,51 +1,56 @@
-import { resolve } from "node:path";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
-import { expect, test } from "bun:test";
-import ts from "typescript";
+const root = resolve(import.meta.dir, "..");
+const tsc = `${root}/node_modules/.bin/tsc`;
 
-const root = resolve(import.meta.dir, "../..");
+// a folder outside of the repo where the built package is installed
+let consumer: string;
+beforeAll(async () => {
+  consumer = await mkdtemp(join(tmpdir(), "rpc-anywhere-"));
+  const installed = `${consumer}/node_modules/rpc-anywhere`;
+  await cp(`${root}/package.json`, `${installed}/package.json`);
+  await Bun.$`${tsc} -p ${root}/tsconfig.build.json --outDir ${installed}/dist`;
+});
+afterAll(() => rm(consumer, { recursive: true }));
 
 /**
- * Type checks files that only exist in memory as if they were in a project that
- * depends on this package, and returns the errors in them.
+ * Type checks files in a project that depends on this package, and returns the
+ * errors.
  */
-function typeCheck(
+async function typeCheck(
   sources: Record<string, string>,
-  options: ts.CompilerOptions,
+  compilerOptions: Record<string, unknown> = {},
 ) {
-  const files = new Map(
-    Object.entries(sources).map(([name, text]) => [`${root}/${name}`, text]),
-  );
-  const compilerOptions: ts.CompilerOptions = {
-    module: ts.ModuleKind.NodeNext,
-    target: ts.ScriptTarget.ESNext,
-    noEmit: true,
-    skipLibCheck: true,
-    types: [],
-    paths: { "rpc-anywhere": [`${root}/src/index.ts`] },
-    ...options,
+  const project = await mkdtemp(`${consumer}/project-`);
+  const files = {
+    ...sources,
+    "package.json": JSON.stringify({ type: "module" }),
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: {
+        module: "nodenext",
+        target: "esnext",
+        noEmit: true,
+        skipLibCheck: true,
+        types: [],
+        ...compilerOptions,
+      },
+    }),
   };
-  const host = ts.createCompilerHost(compilerOptions);
-  const { fileExists, readFile } = host;
-  host.fileExists = (name) => files.has(name) || fileExists(name);
-  host.readFile = (name) => files.get(name) ?? readFile(name);
-  const program = ts.createProgram([...files.keys()], compilerOptions, host);
-  return [...files.keys()]
-    .flatMap((name) =>
-      ts.getPreEmitDiagnostics(program, program.getSourceFile(name)),
-    )
-    .map(({ messageText }) =>
-      ts.flattenDiagnosticMessageText(messageText, "\n"),
-    );
+  for (const [name, text] of Object.entries(files))
+    await Bun.write(`${project}/${name}`, text);
+  return await Bun.$`${tsc} -p ${project} --pretty false`.nothrow().text();
 }
 
 async function readCodeBlocks(path: string) {
   const text = await Bun.file(`${root}/${path}`).text();
-  return Array.from(text.matchAll(/```ts\n(.*?)```/gs), ([, code]) => code);
+  return Array.from(text.matchAll(/```ts\n(.*?)```/gs), ([, code]) => code!);
 }
 
-test.each([true, false])("schemas work with strict: %p", (strict) => {
-  const errors = typeCheck(
+test.each([true, false])("schemas work with strict: %p", async (strict) => {
+  const errors = await typeCheck(
     {
       "schemas.ts": `
         import { createRPC, createRPCRequestHandler, type RPCSchema } from "rpc-anywhere";
@@ -77,12 +82,12 @@ test.each([true, false])("schemas work with strict: %p", (strict) => {
     },
     { strict },
   );
-  expect(errors).toEqual([]);
+  expect(errors).toBe("");
 });
 
 test("the README example has no type errors", async () => {
-  const [iframe, parent] = await readCodeBlocks("README.md");
-  const errors = typeCheck(
+  const [iframe = "", parent = ""] = await readCodeBlocks("README.md");
+  const errors = await typeCheck(
     {
       "iframe.ts": iframe,
       "parent.ts": parent,
@@ -93,7 +98,7 @@ test("the README example has no type errors", async () => {
     },
     { strict: true },
   );
-  expect(errors).toEqual([]);
+  expect(errors).toBe("");
 });
 
 test("the message port examples in the docs have no type errors", async () => {
@@ -105,7 +110,7 @@ test("the message port examples in the docs have no type errors", async () => {
     .join("\n")
     .match(/createTransportFromMessagePort\([^)]*\)/g);
   expect(calls).toHaveLength(4);
-  const errors = typeCheck(
+  const errors = await typeCheck(
     {
       "docs.ts": `
         import { createTransportFromMessagePort } from "rpc-anywhere";
@@ -115,5 +120,5 @@ test("the message port examples in the docs have no type errors", async () => {
     },
     { strict: true },
   );
-  expect(errors).toEqual([]);
+  expect(errors).toBe("");
 });

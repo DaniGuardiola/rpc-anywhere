@@ -1,6 +1,7 @@
-import { createRPCRequestHandler } from "../create-request-handler.js";
-import { createRPC } from "../create-rpc.js";
-import { type EmptyRPCSchema, type RPCSchema } from "../types.js";
+/* eslint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-unused-expressions, @typescript-eslint/require-await */
+import { createRPCRequestHandler } from "../src/create-request-handler.ts";
+import { createRPC } from "../src/create-rpc.ts";
+import { type EmptyRPCSchema, type RPCSchema } from "../src/types.ts";
 
 type ExampleSchema = RPCSchema<{
   requests: {
@@ -191,17 +192,17 @@ rpc.removeMessageListener("message1", (params: { a: number; b: number }) => {
   params.a;
   params.b;
 });
-// @ts-expect-error - Expected error.
 rpc.addMessageListener(
   "message1",
+  // @ts-expect-error - Expected error.
   (params: { a: number; b: string; extra: any }) => {
     params.a;
     params.b;
   },
 );
-// @ts-expect-error - Expected error.
 rpc.removeMessageListener(
   "message1",
+  // @ts-expect-error - Expected error.
   (params: { a: number; b: string; extra: any }) => {
     params.a;
     params.b;
@@ -543,7 +544,7 @@ const requestHandler = createRPCRequestHandler({
 
 type InferredSchema = RPCSchema<void, typeof requestHandler>;
 
-const rpc5 = createRPC<InferredSchema>();
+const rpc5 = createRPC<InferredSchema>({ requestHandler });
 
 rpc5.request("method1", { a: 1, b: "2" });
 rpc5.request.method1({ a: 1, b: "2" });

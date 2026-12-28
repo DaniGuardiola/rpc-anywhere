@@ -1,8 +1,8 @@
 import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
-} from "../index.js";
-import { type RPCTransport, type RPCTransportHandler } from "../types.js";
+} from "../index.ts";
+import { type RPCTransport, type RPCTransportHandler } from "../types.ts";
 
 const IFRAME_MSG_KEY = "[iframe-transport]";
 const IFRAME_READY_MSG = "[iframe-transport-ready]";
@@ -70,6 +70,7 @@ async function connectToIframe(
         iframe.contentWindow.postMessage(message, targetOrigin, [port2]);
       } catch (error) {
         stop();
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- it comes from postMessage
         reject(error);
       }
     }
@@ -170,8 +171,8 @@ async function waitForInit(id: string | number) {
   return new Promise<MessagePort>((resolve) => {
     window.addEventListener("message", function init(event) {
       const { data, ports } = event;
-      if (data[IFRAME_MSG_KEY] === id) {
-        const [port] = ports;
+      const [port] = ports;
+      if (data[IFRAME_MSG_KEY] === id && port) {
         window.removeEventListener("message", init);
         resolve(port);
       }

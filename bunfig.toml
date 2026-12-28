@@ -1,0 +1,16 @@
+[lint]
+typeAware = true
+maxWarnings = 0
+
+[lint.rules]
+"@typescript-eslint/no-misused-promises" = ["error", { checksVoidReturn = false }]
+# payloads can be anything, only the schema types know what they are
+"@typescript-eslint/no-explicit-any" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+
+[fmt]
+ignorePatterns = ["CHANGELOG.md"] # written by Changesets

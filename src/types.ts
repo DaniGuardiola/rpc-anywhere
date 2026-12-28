@@ -1,4 +1,4 @@
-import { type _RPCOptions, type RPCInstance } from "./rpc.js";
+import { type _RPCOptions, type RPCInstance } from "./rpc.ts";
 
 // data
 // ----
@@ -165,7 +165,7 @@ export type RPCRequestHandlerFn<
    * The parameters that have been passed.
    */
   params: RPCRequestParams<RequestsSchema, Method>,
-) => any | Promise<any>;
+) => any;
 /**
  * A request handler in "object" form.
  */

@@ -1,8 +1,8 @@
 import { expect, mock, spyOn, test } from "bun:test";
 
-import { createRPC } from "../create-rpc.js";
-import { createTransportFromMessagePort } from "../transports/message-port.js";
-import { type RPCSchema } from "../types.js";
+import { createRPC } from "../src/create-rpc.ts";
+import { createTransportFromMessagePort } from "../src/transports/message-port.ts";
+import { type RPCSchema } from "../src/types.ts";
 
 type Schema = RPCSchema<{ requests: { hi: { response: string } } }>;
 

@@ -4,8 +4,8 @@ import {
   rpcTransportMessageIn,
   rpcTransportMessageOut,
   type RPCTransportOptions,
-} from "../transport-utils.js";
-import { type RPCTransport } from "../types.js";
+} from "../transport-utils.ts";
+import { type RPCTransport } from "../types.ts";
 
 /**
  * Options for the message port transport.
@@ -64,7 +64,7 @@ export function createTransportFromMessagePort(
    */
   options: RPCMessagePortTransportOptions = {},
 ): RPCTransport {
-  const { transportId, filter, remotePort } = options;
+  const { filter, remotePort } = options;
 
   // little white TypeScript lies
   const local = port as MessagePort;
@@ -73,13 +73,13 @@ export function createTransportFromMessagePort(
   let transportHandler: ((event: MessageEvent) => any) | undefined;
   return {
     send(data) {
-      remote.postMessage(rpcTransportMessageOut(data, { transportId }));
+      remote.postMessage(rpcTransportMessageOut(data, options));
     },
     registerHandler(handler) {
       transportHandler = (event: MessageEvent) => {
         const message = event.data;
         const [ignore, data] = rpcTransportMessageIn(message, {
-          transportId,
+          ...options,
           filter: () => filter?.(event),
         });
         if (ignore) return;

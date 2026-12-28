@@ -1,6 +1,6 @@
-import { createRPCRequestHandler } from "../create-request-handler.js";
-import { createRPC } from "../create-rpc.js";
-import { type RPCSchema } from "../types.js";
+import { createRPCRequestHandler } from "../src/create-request-handler.ts";
+import { createRPC } from "../src/create-rpc.ts";
+import { type RPCSchema } from "../src/types.ts";
 
 export const DEFAULT_MAX_TIME = 1000;
 export const TIMEOUT_ACCEPTABLE_MARGIN = 100;

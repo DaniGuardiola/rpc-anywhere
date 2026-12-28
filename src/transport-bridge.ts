@@ -1,4 +1,4 @@
-import { type RPCTransport } from "./types.js";
+import { type RPCTransport } from "./types.ts";
 
 /**
  * A transport bridge is a pair of transports that are connected to each other.

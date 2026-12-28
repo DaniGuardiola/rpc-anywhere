@@ -1,10 +1,10 @@
-import { _createRPC } from "./rpc.js";
+import { _createRPC } from "./rpc.ts";
 import {
   type EmptyRPCSchema,
   type RPC,
   type RPCOptions,
   type RPCSchema,
-} from "./types.js";
+} from "./types.ts";
 
 /**
  * Creates an RPC instance that can send and receive requests, responses

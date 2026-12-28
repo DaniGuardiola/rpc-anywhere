@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { createTransportBridge } from "../transport-bridge.js";
-import { type RPCTransportHandler } from "../types.js";
+import { createTransportBridge } from "../src/transport-bridge.ts";
+import { type RPCTransportHandler } from "../src/types.ts";
 
 function createMockTransport() {
   const handlers = new Set<RPCTransportHandler>();
