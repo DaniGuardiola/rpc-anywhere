@@ -141,7 +141,10 @@ export function _createRPC<
       return;
     }
     requestHandler = (method: keyof Schema["requests"], params: any) => {
-      const handlerFn = handler[method];
+      // what every object inherits, like `toString`, is not a handler
+      const isInherited =
+        method in Object.prototype && !Object.hasOwn(handler, method);
+      const handlerFn = isInherited ? undefined : handler[method];
       if (handlerFn) return handlerFn(params);
       const fallbackHandler = handler._;
       if (!fallbackHandler)

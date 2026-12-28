@@ -335,6 +335,28 @@ test("proxy object works for requests and messages", async () => {
   expect(received2).toBe(2);
 });
 
+test("requests can't call what every object inherits", async () => {
+  const { rpc1, rpc2 } = createTestRPCs();
+  const request = rpc1.request as (method: string) => Promise<unknown>;
+  for (const method of ["toString", "constructor", "__proto__"]) {
+    rpc2.setRequestHandler({});
+    await expect(request(method)).rejects.toThrow("has no handler");
+    rpc2.setRequestHandler({ _: () => "fallback" });
+    expect(await request(method)).toBe("fallback");
+  }
+
+  rpc2.setRequestHandler({ toString: () => "own" } as object);
+  expect(await request("toString")).toBe("own");
+
+  class Handler {
+    method2() {
+      return "from a class";
+    }
+  }
+  rpc2.setRequestHandler(new Handler());
+  expect(await request("method2")).toBe("from a class");
+});
+
 test("messages that were not sent by an RPC are ignored", async () => {
   let handler: RPCTransportHandler | undefined;
   const received: unknown[] = [];
