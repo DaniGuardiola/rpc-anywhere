@@ -149,19 +149,18 @@ export async function createIframeTransport(
 
   // the port is already started, so messages that arrive before there is a
   // handler have to be kept
-  const earlyEvents: MessageEvent[] = [];
-  const keepEvent = (event: MessageEvent) => earlyEvents.push(event);
-  port.addEventListener("message", keepEvent);
+  const earlyMessages: unknown[] = [];
+  const earlyTransport = createTransportFromMessagePort(port, options);
+  earlyTransport.registerHandler?.((message) => earlyMessages.push(message));
 
   return {
     ...transport,
     registerHandler(handler: RPCTransportHandler) {
-      port.removeEventListener("message", keepEvent);
+      earlyTransport.unregisterHandler?.();
       transport.registerHandler?.(handler);
       // wait until the code that is setting up the RPC has finished
-      queueMicrotask(() => {
-        for (const event of earlyEvents.splice(0)) port.dispatchEvent(event);
-      });
+      for (const message of earlyMessages.splice(0))
+        queueMicrotask(() => handler(message));
     },
   };
 }

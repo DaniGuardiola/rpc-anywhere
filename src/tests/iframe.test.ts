@@ -95,9 +95,10 @@ test("the iframe's port is not started before its RPC is created", async () => {
   const start = spyOn(MessagePort.prototype, "start");
   try {
     const [, childTransport] = await connect(createMockIframe(), "slow-child");
-    expect(start).toHaveBeenCalledTimes(1); // the parent's port
+    const startedPorts = () => new Set(start.mock.contexts).size;
+    expect(startedPorts()).toBe(1); // the parent's port
     createRPC<Schema>({ transport: childTransport });
-    expect(start).toHaveBeenCalledTimes(2);
+    expect(startedPorts()).toBe(2);
   } finally {
     start.mockRestore();
   }
@@ -122,4 +123,24 @@ test("keeps what the iframe sends before the parent creates its RPC", async () =
   child.send("hello", "third");
   await delay(50);
   expect(received).toEqual(["first", "second", "third"]);
+});
+
+test("the filter gets the original event of messages that arrive early", async () => {
+  const trusted: boolean[] = [];
+  const childTransport = createIframeParentTransport();
+  const transport = await createIframeTransport(createMockIframe(), {
+    filter({ isTrusted }) {
+      trusted.push(isTrusted);
+      return true;
+    },
+  });
+  const { send } = await childTransport;
+  send?.("early");
+  await delay(50);
+  const received: string[] = [];
+  transport.registerHandler?.((message) => received.push(message));
+  send?.("late");
+  await delay(50);
+  expect(received).toEqual(["early", "late"]);
+  expect(trusted).toEqual([true, true]);
 });
