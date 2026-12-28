@@ -385,7 +385,9 @@ A timeout doesn't stop the request handler in the other end. It only stops waiti
 
 ### Request errors
 
-When a request handler throws, the request is rejected with a new `Error` that has the same message. Other properties of the original error, like its `name` or `cause`, are not sent. The same happens when there is no handler for the request, or when its response can't be sent, for example because it contains a function.
+When a request handler throws, the request is rejected with a new `Error` that has the same message. Other properties of the original error, like its `name` or `cause`, are not sent. The same happens when the `requestHandler` object has nothing for that request, or when the response can't be sent, for example because it contains a function.
+
+If the other end doesn't have a `requestHandler` at all, it doesn't answer, and the request times out.
 
 ### <a name='Handlingrequests'></a>Handling requests
 

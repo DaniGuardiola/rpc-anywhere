@@ -42,7 +42,7 @@ Depending on the context, there is something else to consider: certain ways to s
 
 For example, an iframe can send messages to its parent window with `window.parent.postMessage(message)`, and the parent window receives them with `window.addEventListener("message", handler)`. If multiple sources send messages to the same window, the handler will be called for all of them, even if they are not meant for the transport.
 
-RPC instances ignore messages that don't come from another RPC instance, but they can't tell two RPC connections apart.
+RPC instances ignore messages that don't look like the ones from another RPC instance, but they can't tell two RPC connections apart.
 
 There are many ways to solve this problem, like including a unique ID in messages or filtering by checking some contextual information (e.g. a window message event's `origin` property). If you think this might be relevant for your transport, consider adding some way to differentiate a transport's messages from others.
 
