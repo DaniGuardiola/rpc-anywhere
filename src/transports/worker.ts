@@ -18,7 +18,7 @@ export type RPCWorkerTransportOptions = Omit<
  * [`Worker`](https://developer.mozilla.org/en-US/docs/Web/API/Worker)
  * from the parent context.
  *
- * The target worker must must use `createWorkerParentTransport` with a matching
+ * The target worker must use `createWorkerParentTransport` with a matching
  * `transportId` or `filter` option (if set).
  *
  * @example
@@ -28,6 +28,7 @@ export type RPCWorkerTransportOptions = Omit<
  *   transport: createWorkerTransport(worker),
  *   // ...
  * });
+ * ```
  */
 export function createWorkerTransport(
   /**
@@ -65,6 +66,7 @@ export type RPCWorkerParentTransportOptions = Omit<
  *   transport: createWorkerParentTransport(),
  *   // ...
  * });
+ * ```
  */
 export function createWorkerParentTransport(
   /**

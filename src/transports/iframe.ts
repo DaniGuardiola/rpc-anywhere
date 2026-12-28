@@ -110,9 +110,8 @@ export type RPCIframeTransportOptions = Omit<
   transportId?: string | number;
 
   /**
-   * The target origin of the iframe. This is used to restrict the domains
-   * that can communicate with the iframe. If not set, the iframe will accept
-   * messages from any origin. [Learn more about `targetOrigin` on MDN.](
+   * The origin that the iframe must have. If not set, it connects to whatever
+   * page is in the iframe. [Learn more about `targetOrigin` on MDN.](
    * https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin)
    *
    * @default "*"

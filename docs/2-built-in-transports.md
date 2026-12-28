@@ -11,337 +11,178 @@
 
 <h1>Built-in transports</h1>
 
-RPC Anywhere ships with a few built-in ways to create transports for common use cases.
-
-For example, a transport for browser extensions (content script ↔ service worker) can be created with `createTransportFromBrowserRuntimePort(port)`. The transport can then be passed to `createRPC` or lazily set on an existing RPC instance with `setTransport(transport)`.
-
-```ts
-import { createTransportFromBrowserRuntimePort } from "rpc-anywhere";
-
-const port = browser.runtime.connect({ name: "my-rpc-port" });
-
-const rpc = createRPC<ScriptSchema, WorkerSchema>({
-  transport: createTransportFromBrowserRuntimePort(port),
-  // ...
-});
-
-// or
-
-const rpc = createRPC<ScriptSchema, WorkerSchema>({
-  // ...
-});
-rpc.setTransport(createTransportFromBrowserRuntimePort(port));
-```
-
-A full list of built-in transports can be found below.
-
-<h3>Table of contents</h3>
-
-<!-- vscode-markdown-toc -->
+RPC Anywhere comes with transports for the most common cases. Pass one to `createRPC`, or set it later with `rpc.setTransport(transport)`.
 
 - [Iframes](#iframes)
-  - [API](#api)
-  - [Description](#description)
-  - [Example](#example)
-- [Browser extensions](#browser-extensions)
-  - [API](#api-1)
-  - [Description](#description-1)
-  - [Example](#example-1)
 - [Workers](#workers)
-  - [API](#api-2)
-  - [Description](#description-2)
-  - [Example](#example-2)
+- [Browser extensions](#browser-extensions)
 - [Broadcast channels](#broadcast-channels)
-  - [API](#api-3)
-  - [Description](#description-3)
-  - [Example](#example-3)
-- [Message ports: windows, workers, broadcast channels](#message-ports-windows-workers-broadcast-channels)
-  - [API](#api-4)
-  - [Description](#description-4)
+- [Message ports, windows and service workers](#message-ports-windows-and-service-workers)
 
-<!-- vscode-markdown-toc-config
-	numbering=false
-	autoSave=true
-	/vscode-markdown-toc-config -->
-<!-- /vscode-markdown-toc -->
+## Options
 
-## <a name='Iframes'></a>Iframes
+All of them have these two options. You only need them when something else sends messages through the same place.
 
-### <a name='API'></a>API
+- `transportId`: a string or a number that is added to every message. Messages without it are ignored, so it has to be the same in both ends.
+- `filter`: a function that is called for every message, and returns `false` to ignore it. It receives the [`MessageEvent`](https://developer.mozilla.org/en-US/docs/Web/API/MessageEvent), except in browser extensions, where it receives the message and the port.
+
+Messages that don't come from RPC Anywhere are always ignored.
+
+## Iframes
+
+In the page that contains the iframe:
 
 ```ts
-export async function createIframeTransport(
-  iframe: HTMLIFrameElement,
-  options?: {
-    transportId?: string | number;
-    filter?: (event: MessageEvent) => boolean;
-    targetOrigin?: string; // default: "*"
-  },
-): Promise<RPCTransport>;
-```
+import { createIframeTransport, createRPC } from "rpc-anywhere";
 
-```ts
-export async function createIframeParentTransport(options?: {
-  transportId?: string | number;
-  filter?: (event: MessageEvent) => boolean;
-}): Promise<RPCTransport>;
-```
+const iframe = document.querySelector("iframe")!;
 
-### <a name='Description'></a>Description
-
-Create transports that enable communication between an iframe and its parent window. The connection itself is fully created and managed by using [`MessageChannel`](<(https://developer.mozilla.org/en-US/docs/Web/API/Channel_Messaging_API/Using_channel_messaging)>) under the hood, you only need to provide the target iframe element in the parent window.
-
-- `createIframeTransport` is used from the _parent window_, and it creates a transport that exchanges messages with the _child iframe_.
-- `createIframeParentTransport` is used from the _child iframe_, and it creates a transport that exchanges messages with the _parent window_.
-
-These functions are asynchronous because the following steps need to be followed to establish the connection:
-
-1. The parent window sends an "initialization" message to the iframe along with a message port, and repeats it with a new port until the iframe answers.
-2. The child iframe waits for the "initialization" message, stores the port for future use by the transport, and sends a "ready" message back to the parent window.
-3. The parent window waits for the "ready" message, and uses the port it came through.
-
-This process ensures that the connection is established and ready to use before creating the transports at both ends. Once completed, the transport can be immediately used.
-
-Using the `transportId` option is recommended to avoid potential conflicts with other messages. It must be unique and match on both ends. If security is a concern, the [`targetOrigin`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin) option should be set to the expected origin of the iframe.
-
-### <a name='Example'></a>Example
-
-In the parent window:
-
-```ts
-import { createIframeTransport } from "rpc-anywhere";
-
-const iframeElement = document.getElementById("my-iframe") as HTMLIFrameElement;
-
-createIframeTransport(iframeElement, { transportId: "my-transport" }).then(
-  (transport) => {
-    const rpc = createRPC<Schema>({
-      transport,
-      // ...
-    });
-    // ...
-  },
-);
-```
-
-In the child iframe:
-
-```ts
-import { createIframeParentTransport } from "rpc-anywhere";
-
-createIframeParentTransport({ transportId: "my-transport" }).then(
-  (transport) => {
-    const rpc = createRPC<Schema>({
-      transport,
-      // ...
-    });
-    // ...
-  },
-);
-```
-
-## <a name='Browserextensions'></a>Browser extensions
-
-### <a name='API-1'></a>API
-
-```ts
-function createTransportFromBrowserRuntimePort(
-  port: Browser.Runtime.Port | Chrome.runtime.Port,
-  options?: {
-    transportId?: string | number;
-    filter?: (message: any, port: Browser.Runtime.Port) => boolean;
-  },
-): RPCTransport;
-```
-
-### <a name='Description-1'></a>Description
-
-Create transports between different contexts in a web extension using browser runtime ports. A common example is between a content script and a service worker. [Learn more on MDN.](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/Port)
-
-Note that you'll need to understand and manage the creation and lifecycle of the ports yourself on both ends of the connection.
-
-It is recommended to use a port that has a unique name and is used exclusively for the RPC connection. If the port is also used for other purposes, the RPC instance might receive messages that are not intended for it.
-
-If you need to share a port, you can use the `transportId` option to ensure that only messages that match that specific ID are handled. For advanced use cases, you can use the `filter` option to filter messages dynamically. The filter function will be called with the (low-level) message object and the port, and should return `true` if the message should be handled, and `false` otherwise.
-
-### <a name='Example-1'></a>Example
-
-This example involves a connection that is established from a content script to a service worker.
-
-Other sorts of connections are possible like in the opposite direction (from a service worker to a content script), to a different extension, or to a native application. The MDN page linked above provides more information on the different types of connection APIs.
-
-In a content script:
-
-```ts
-import { createTransportFromBrowserRuntimePort } from "rpc-anywhere";
-
-const port = browser.runtime.connect({ name: "my-rpc-port" });
-
-const rpc = createRPC<ScriptSchema, WorkerSchema>({
-  transport: createTransportFromBrowserRuntimePort(port),
-  // ...
-});
-// ...
-```
-
-In a service worker:
-
-```ts
-import { createTransportFromBrowserRuntimePort } from "rpc-anywhere";
-
-browser.runtime.onConnect.addListener((port) => {
-  if (port.name === "my-rpc-port") {
-    const rpc = createRPC<WorkerSchema, ScriptSchema>({
-      transport: createTransportFromBrowserRuntimePort(port),
-      // ...
-    });
-    // ...
-  }
+const rpc = createRPC<ParentSchema, IframeSchema>({
+  transport: await createIframeTransport(iframe, {
+    targetOrigin: "https://iframe.example.com",
+  }),
 });
 ```
 
-## <a name='Workers'></a>Workers
-
-### <a name='API-1'></a>API
+In the iframe:
 
 ```ts
-export function createWorkerTransport(
-  worker: Worker,
-  options?: {
-    transportId?: string | number;
-    filter?: (event: MessageEvent) => boolean;
-  },
-): RPCTransport;
+import { createIframeParentTransport, createRPC } from "rpc-anywhere";
+
+const rpc = createRPC<IframeSchema, ParentSchema>({
+  transport: await createIframeParentTransport({
+    allowedOrigin: "https://example.com",
+  }),
+});
 ```
 
-```ts
-export function createWorkerParentTransport(
-  worker: Worker,
-  options?: {
-    transportId?: string | number;
-    filter?: (event: MessageEvent) => boolean;
-  },
-): RPCTransport;
-```
+Both functions return a promise that resolves when the two ends are connected. The order doesn't matter: the page keeps trying until the iframe answers. If it never does, the promise stays pending.
 
-### <a name='Description-1'></a>Description
+If there is more than one connection with the same iframe, give each one its own `transportId`.
 
-Create transports between a worker and its parent context.
+### Security
 
-- `createWorkerTransport` is used from the _parent context_, and it creates a transport that exchanges messages with the _worker_.
-- `createWorkerParentTransport` is used from the _worker_, and it creates a transport that exchanges messages with the _parent context_.
+The iframe only accepts connections from its parent window, and after that, all messages go through a private [`MessageChannel`](https://developer.mozilla.org/en-US/docs/Web/API/MessageChannel). But by default, neither end checks which page is on the other side. Two options do that:
 
-The `transportId` option can be used to avoid potential conflicts with other messages and transports. It must be unique and match on both ends.
+- `targetOrigin`, in `createIframeTransport`: the origin that the iframe must have. It works like [the one in `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin). Set it if you send anything private, because the iframe could have navigated to another page.
+- `allowedOrigin`, in `createIframeParentTransport`: the origin that the parent window must have, or an array of them. Set it if other sites can embed your page and shouldn't be able to use its requests. Write origins like `"https://example.com"`, without a slash at the end.
 
-### <a name='Example-1'></a>Example
+When the origin is not the right one, the promise stays pending.
 
-In the parent context:
+Don't use `filter` for this. In iframe transports, `event.origin` and `event.source` are always empty, because the messages come from the private channel.
+
+## Workers
+
+In the page:
 
 ```ts
-import { createWorkerTransport } from "rpc-anywhere";
+import { createRPC, createWorkerTransport } from "rpc-anywhere";
 
-const worker = new Worker("worker.js");
+const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+  type: "module",
+});
 
-const rpc = createRPC<Schema>({
+const rpc = createRPC<ParentSchema, WorkerSchema>({
   transport: createWorkerTransport(worker),
-  // ...
 });
-// ...
 ```
 
 In the worker:
 
 ```ts
-import { createWorkerParentTransport } from "rpc-anywhere";
+import { createRPC, createWorkerParentTransport } from "rpc-anywhere";
 
-const rpc = createRPC<Schema>({
+const rpc = createRPC<WorkerSchema, ParentSchema>({
   transport: createWorkerParentTransport(),
-  // ...
 });
-// ...
 ```
 
-## <a name='Broadcastchannels'></a>Broadcast channels
+This is for [dedicated workers](https://developer.mozilla.org/en-US/docs/Web/API/Worker). With a [`SharedWorker`](https://developer.mozilla.org/en-US/docs/Web/API/SharedWorker), use [its message ports](#message-ports-windows-and-service-workers).
 
-### <a name='API-1'></a>API
+## Browser extensions
+
+This works with [runtime ports](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/Port). For example, to connect a content script and a service worker, in the content script:
 
 ```ts
-export function createTransportFromBroadcastChannel(
-  channel: BroadcastChannel,
-  options?: {
-    transportId?: string | number;
-    filter?: (event: MessageEvent) => boolean;
-  },
-): RPCTransport;
+import { createRPC, createTransportFromBrowserRuntimePort } from "rpc-anywhere";
+
+const port = browser.runtime.connect({ name: "my-rpc" });
+
+const rpc = createRPC<ScriptSchema, WorkerSchema>({
+  transport: createTransportFromBrowserRuntimePort(port),
+});
 ```
 
-### <a name='Description-1'></a>Description
-
-Create transports from broadcast channels.
-
-A [`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel) can be used to communicate between different windows, tabs, iframes, workers... It can be used to send and receive messages to/from all other `BroadcastChannel` objects with the same name.
-
-Broadcast channels can be tricky because there can be more than two instances of the same channel, and messages are received by all of them. While RPC Anywhere is not necessarily limited to a connection between _only_ two endpoints, this is an advanced pattern that requires careful consideration.
-
-To avoid issues, it is recommended to avoid using requests since they are designed for one-to-one communication (unless you know what you're doing). Sending messages is perfectly fine, and will be received by all other instances of the channel.
-
-### <a name='Example-1'></a>Example
+In the service worker:
 
 ```ts
-import { createTransportFromBroadcastChannel } from "rpc-anywhere";
+import { createRPC, createTransportFromBrowserRuntimePort } from "rpc-anywhere";
+
+browser.runtime.onConnect.addListener((port) => {
+  if (port.name !== "my-rpc") return;
+  const rpc = createRPC<WorkerSchema, ScriptSchema>({
+    transport: createTransportFromBrowserRuntimePort(port),
+  });
+});
+```
+
+It works the same with `chrome` instead of `browser`, and with any other kind of runtime port, like the ones for tabs, other extensions or native apps.
+
+You are in charge of the port. In particular, browsers disconnect it when they stop the service worker, and then you need to connect again and call `rpc.setTransport()` with the new port.
+
+It's best to have a port just for the RPC. If you share it, use the `transportId` option.
+
+## Broadcast channels
+
+A [`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel) connects all the tabs, windows, iframes and workers with the same origin that use the same name:
+
+```ts
+import { createRPC, createTransportFromBroadcastChannel } from "rpc-anywhere";
 
 const channel = new BroadcastChannel("my-channel");
 
 const rpc = createRPC<Schema>({
   transport: createTransportFromBroadcastChannel(channel),
-  // ...
 });
-// ...
 ```
 
-## <a name='Messageports:windowsworkersbroadcastchannels'></a>Message ports: windows, workers, broadcast channels
+There can be more than two ends, and each message reaches all the others. That is fine for messages, but be careful with requests: all the ends that handle them answer, and only the first answer is used. And because every end numbers its requests from 1, an answer meant for another end can be taken as your own if both have a request in progress.
 
-> **Warning:** this API is low-level and requires a good understanding of the target environment and its APIs. It is recommended to use the higher-level APIs whenever possible:
->
-> - For iframes, you can use `createIframeTransport` and `createIframeParentTransport`.
-> - For workers, you can use `createWorkerTransport` and `createWorkerParentTransport`.
-> - For broadcast channels, you can use `createTransportFromBroadcastChannel`.
+## Message ports, windows and service workers
 
-### <a name='API-1'></a>API
+`createTransportFromMessagePort` works with any object that has `postMessage(message)` and `addEventListener("message", listener)`. The transports for iframes, workers and broadcast channels use it. If you can use one of those, do.
 
 ```ts
-export function createTransportFromMessagePort(
-  port:
-    MessagePort | Window | Worker | ServiceWorkerContainer | BroadcastChannel,
-  options?: {
-    transportId?: string | number;
-    filter?: (event: MessageEvent) => boolean;
-    remotePort?:
-      MessagePort | Window | Worker | ServiceWorker | Client | BroadcastChannel;
-  },
-): RPCTransport;
+import { createRPC, createTransportFromMessagePort } from "rpc-anywhere";
+
+const { port1, port2 } = new MessageChannel();
+
+const rpc = createRPC<Schema>({
+  transport: createTransportFromMessagePort(port1),
+});
 ```
 
-### <a name='Description-1'></a>Description
+`port2` is for the other end. You can [transfer it](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects) to a worker or a window, for example. The transport starts the port when it is passed to an RPC, so you don't have to call `port.start()`.
 
-Create transports from message ports.
+Sometimes, messages are sent to one object and received in another. For example, a page receives the messages of its service worker in `navigator.serviceWorker`, but sends them to a `ServiceWorker` object. The `remotePort` option is the one to send them to:
 
-Works with [`MessagePort`](https://developer.mozilla.org/en-US/docs/Web/API/MessagePort) instances and any objects that implement a similar interface: `addEventListener("message", listener)` and `postMessage(message)`. This is the case for window objects (including iframes), different types of workers, and broadcast channels. Here's a quick breakdown:
+```ts
+import { createRPC, createTransportFromMessagePort } from "rpc-anywhere";
 
-- **[Window](https://developer.mozilla.org/en-US/docs/Web/API/Window)**: the global `window` or the `contentWindow` of an iframe.
-- **[Worker](https://developer.mozilla.org/en-US/docs/Web/API/Worker)**: a web worker. Other kinds of workers (like [service workers](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorker) and [worklets](https://developer.mozilla.org/en-US/docs/Web/API/Worklet)) are also supported through their respective interfaces.
-- **[BroadcastChannel](https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel)**: a special kind of message port that can send messages to all other `BroadcastChannel` objects with the same name. It can be used to communicate between different windows, tabs, iframes, workers...
+const { active } = await navigator.serviceWorker.ready;
 
-In most cases, all inbound and outbound messages are handled by the same port. However, in some cases, inbound messages are handled by one port, and outbound messages are sent to another. For example, this is the case for parent and iframe windows, where messages are received by the parent's window (`window.addEventListener("message", listener)`) but sent through the iframe's window (`iframe.contentWindow.postMessage(message)`).
+const rpc = createRPC<PageSchema, WorkerSchema>({
+  transport: createTransportFromMessagePort(navigator.serviceWorker, {
+    remotePort: active!,
+  }),
+});
+```
 
-In those cases, you can use the `remotePort` option to specify the port that outgoing messages will be sent to. Messages sent to a window this way only arrive if it has the same origin. For cross-origin iframes, use `createIframeTransport` and `createIframeParentTransport`.
+Keep in mind:
 
-When creating an RPC connection through message ports, you have to consider the following:
-
-- Each type of target is different and has a specific way to establish connections, handle lifecycles, and send/receive messages.
-- You may need to wait for one or both of the endpoints to load.
-- A single target port can potentially receive connections and messages from multiple sources. For example, a `window` object can receive messages from multiple iframes (some might even be out of your control). To make sure that your RPC messages are not mixed with other messages, you can use the `transportId` option to ensure that only messages that match that specific ID are handled.
-- For advanced use cases, you can use the `filter` option to filter messages dynamically. The filter function will be called with the raw `MessageEvent` object, and should return `true` if the message should be handled, and `false` otherwise.
+- Nothing waits for the other end to be ready. What you send to a window before it is listening is lost.
+- Windows and service workers can receive messages from many places. Use `transportId` or `filter` to tell them apart, and check `event.origin` or `event.source` in the filter if you need to know who sent them.
+- Messages can only be sent to a window with the same origin, because the transport doesn't set a `targetOrigin`. [Iframe transports](#iframes) don't have this limit.
 
 ---
 

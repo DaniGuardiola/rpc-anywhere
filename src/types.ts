@@ -442,7 +442,7 @@ type OptionsByRemoteSchema<RemoteSchema extends RPCSchema> =
 
 /**
  * Options for creating an RPC instance, tailored to a specific
- * set of schemas. Options will be ommitted if they are not
+ * set of schemas. Options will be omitted if they are not
  * supported according to the schemas.
  *
  * For example, if the remote schema doesn't have a `requests`
@@ -496,7 +496,7 @@ type MethodsByRemoteSchemaAndLocalSchema<
 
 /**
  * An RPC instance type, tailored to a specific set of schemas.
- * Methods will be ommitted if they are not supported according
+ * Methods will be omitted if they are not supported according
  * to the schemas.
  *
  * For example, if the remote schema doesn't have a `requests`

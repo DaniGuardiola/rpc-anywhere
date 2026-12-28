@@ -48,6 +48,14 @@ async function readCodeBlocks(path: string) {
   return Array.from(text.matchAll(/```ts\n(.*?)```/gs), ([, code]) => code!);
 }
 
+/** The examples in the README, which start with a comment with their name. */
+async function readReadmeExamples() {
+  const blocks = await readCodeBlocks("README.md");
+  return Object.fromEntries(
+    blocks.map((code) => [/^\/\/ (\S+)\n/.exec(code)![1]!, code]),
+  );
+}
+
 test.each([true, false])("schemas work with strict: %p", async (strict) => {
   const errors = await typeCheck(
     {
@@ -186,40 +194,65 @@ test("transports accept objects from a service worker", async () => {
   expect(errors).toBe("");
 });
 
-test("the README example has no type errors", async () => {
-  const [iframe = "", parent = ""] = await readCodeBlocks("README.md");
-  const errors = await typeCheck(
-    {
-      "iframe.ts": iframe,
-      "parent.ts": parent,
-      "globals.d.ts": `
-        declare const blueButton: HTMLElement;
-        declare function onUserLoggedIn(listener: (user: { name: string }) => void): void;
-      `,
-    },
-    { strict: true },
-  );
+test("the README examples have no type errors", async () => {
+  const examples = await readReadmeExamples();
+  expect(Object.keys(examples)).toEqual([
+    "worker.ts",
+    "main.ts",
+    "iframe.ts",
+    "parent.ts",
+  ]);
+  const errors = await typeCheck(examples, {
+    allowImportingTsExtensions: true,
+  });
   expect(errors).toBe("");
 });
 
-test("the message port examples in the docs have no type errors", async () => {
-  const code = await Promise.all(
-    ["docs/1-rpc.md", "docs/3-bridging-transports.md"].map(readCodeBlocks),
-  );
-  const calls = code
-    .flat()
-    .join("\n")
-    .match(/createTransportFromMessagePort\([^)]*\)/g);
-  expect(calls).toHaveLength(4);
-  const errors = await typeCheck(
-    {
-      "docs.ts": `
-        import { createTransportFromMessagePort } from "rpc-anywhere";
-        declare const iframe: HTMLIFrameElement;
-        ${calls?.join(";\n")};
-      `,
-    },
-    { strict: true },
-  );
+test("the first README example works", async () => {
+  const project = await mkdtemp(`${consumer}/project-`);
+  const examples = await readReadmeExamples();
+  for (const name of ["worker.ts", "main.ts"])
+    await Bun.write(`${project}/${name}`, examples[name]!);
+  const main = Bun.spawn([process.execPath, "main.ts"], { cwd: project });
+  const { value } = await main.stdout.getReader().read();
+  main.kill(); // the worker keeps it running
+  expect(new TextDecoder().decode(value)).toBe("4\n");
+});
+
+test("the examples in the docs have no type errors", async () => {
+  const docs = await Array.fromAsync(new Bun.Glob("docs/*.md").scan(root));
+  const blocks = (await Promise.all(docs.map(readCodeBlocks))).flat();
+  // the others are not complete
+  const examples = blocks.filter((code) => code.includes('"rpc-anywhere"'));
+  expect(examples.length).toBeGreaterThan(8);
+  const schemas = [
+    "",
+    "Local",
+    "Remote",
+    "Parent",
+    "Iframe",
+    "Page",
+    "Script",
+    "Worker",
+  ];
+  const errors = await typeCheck({
+    ...Object.fromEntries(
+      examples.map((code, index) => [`example-${index}.ts`, code]),
+    ),
+    "globals.d.ts": `
+      type Example = import("rpc-anywhere").RPCSchema<{
+        requests: { hi: void };
+        messages: { hello: void };
+      }>;
+      ${schemas.map((name) => `type ${name}Schema = Example;`).join("\n")}
+      type Port = import("rpc-anywhere").RPCBrowserRuntimePort;
+      declare const browser: {
+        runtime: {
+          connect(info: { name: string }): Port;
+          onConnect: { addListener(listener: (port: Port) => void): void };
+        };
+      };
+    `,
+  });
   expect(errors).toBe("");
 });

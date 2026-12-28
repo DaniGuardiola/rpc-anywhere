@@ -11,7 +11,12 @@
 
 <h1>RPC</h1>
 
-Before reading this documentation, it is recommended to check out [the "Getting started" section of the README](../README.md#getting-started).
+An RPC is a connection between two ends, which can send each other two things:
+
+- **Requests**, which expect a response. They work like calling a function that runs in the other end.
+- **Messages**, which don't.
+
+If you are new to RPC Anywhere, start with [the examples in the README](../README.md).
 
 <h3>Table of contents</h3>
 
@@ -30,6 +35,7 @@ Before reading this documentation, it is recommended to check out [the "Getting 
   - [Making requests](#making-requests)
   - [The request proxy API](#the-request-proxy-api)
   - [Request timeout](#request-timeout)
+  - [Request errors](#request-errors)
   - [Handling requests](#handling-requests)
   - [Inferring the schema from the request handler](#inferring-the-schema-from-the-request-handler)
 - [Messages](#messages)
@@ -114,7 +120,7 @@ There is complete flexibility in the structure of the schemas. All properties ca
 type MySchema = RPCSchema<{
   requests: {
     // request with optional parameters
-    requestName: {
+    move: {
       params?: {
         direction: "up" | "down";
         velocity?: number;
@@ -123,38 +129,38 @@ type MySchema = RPCSchema<{
     };
 
     // request with no response
-    requestName: {
+    rename: {
       params: string;
     };
 
     // request with no parameters
-    requestName: {
+    getPosition: {
       response: [string, number];
     };
 
     // request with no parameters and no response
-    requestName: void;
+    stop: void;
   };
   messages: {
     // message with no content
-    messageName: void;
+    stopped: void;
 
     // message with optional content
-    messageName?: {
+    crashed?: {
       content?: string;
     };
   };
 }>;
 
 // schema with no requests
-type MySchema = RPCSchema<{
+type OnlyMessages = RPCSchema<{
   messages: {
     messageName: void;
   };
 }>;
 
 // schema with no messages
-type MySchema = RPCSchema<{
+type OnlyRequests = RPCSchema<{
   requests: {
     requestName: void;
   };
@@ -301,19 +307,13 @@ To provide a transport to an RPC instance pass it to `createRPC` as the `transpo
 
 ```ts
 const rpc = createRPC<LocalSchema, RemoteSchema>({
-  transport: createTransportFromMessagePort(window, {
-    remotePort: iframe.contentWindow!,
-  }),
+  transport: createWorkerTransport(worker),
 });
 
 // or
 
 const rpc = createRPC<LocalSchema, RemoteSchema>();
-rpc.setTransport(
-  createTransportFromMessagePort(window, {
-    remotePort: iframe.contentWindow!,
-  }),
-);
+rpc.setTransport(createWorkerTransport(worker));
 ```
 
 Keep in mind that if the transport is set lazily, the RPC instance will be unusable until then.
@@ -346,6 +346,8 @@ const response = await rpc.request.requestName({/* request parameters */});
 
 The `rpc.request` property acts as a function and as an object at the same time. This has an unfortunate effect: when autocompleting with TypeScript (when you type `rpc.request.`), some suggestions will be properties from the function JavaScript prototype (`apply`, `bind`, `call`...).
 
+A few names can't be used this way because functions already have a property with that name, like `name`, `length`, `call`, `apply` and `bind`. Neither can `then`, because it would make `await` treat `rpc.request` as a promise. Use `rpc.request("name")` for those. The same goes for messages and `rpc.send`.
+
 If you want a version that only contains the proxied methods (e.g. for a better developer experience or aliasing), you can use `requestProxy` instead:
 
 ```ts
@@ -364,7 +366,26 @@ const rpc = createRPC<Schema>({
 });
 ```
 
+To change it for only one request, pass it after the parameters. The proxy API doesn't support this.
+
+```ts
+const response = await rpc.request("requestName", params, {
+  maxRequestTime: 5000,
+});
+
+// without parameters
+const response = await rpc.request("requestName", undefined, {
+  maxRequestTime: 5000,
+});
+```
+
 To disable the timeout, pass `Infinity`. Be careful! It can lead to requests hanging indefinitely.
+
+A timeout doesn't stop the request handler in the other end. It only stops waiting for it.
+
+### Request errors
+
+When a request handler throws, the request is rejected with a new `Error` that has the same message. Other properties of the original error, like its `name` or `cause`, are not sent. The same happens when there is no handler for the request, or when its response can't be sent, for example because it contains a function.
 
 ### <a name='Handlingrequests'></a>Handling requests
 
@@ -378,27 +399,17 @@ The object format is the recommended way to define request handlers because it i
 const rpc = createRPC<Schema>({
   // ...
   requestHandler: {
-    requestName(/* request parameters */) {
-      /* handle the request */
-      return; /* response */
-    },
-    // or
-    async requestName(/* request parameters */) {
-      await doSomething();
-      /* handle the request */
-      return; /* response */
+    add({ a, b }) {
+      return a + b;
     },
 
-    // fallback handler
-    _(method, params) {
-      /* handle requests that don't have a handler defined (not type-safe) */
-      return; /* response */
+    async getUser({ id }) {
+      return await loadUser(id);
     },
-    // or
-    async _(method, params) {
-      await doSomething();
-      /* handle requests that don't have a handler defined (not type-safe) */
-      return; /* response */
+
+    // fallback for requests that don't have a handler (not type-safe)
+    _(method, params) {
+      return callSomethingElse(method, params);
     },
   },
 });
@@ -415,15 +426,8 @@ This format is not type-safe, so it's recommended to use the object format inste
 ```ts
 const rpc = createRPC<Schema>({
   // ...
-  requestHandler(method, params) {
-    /* handle the request */
-    return; /* response */
-  },
-  // or
   async requestHandler(method, params) {
-    await doSomething();
-    /* handle the request */
-    return; /* response */
+    return await callSomethingElse(method, params);
   },
 });
 ```
@@ -437,7 +441,7 @@ const rpc = createRPC<Schema>();
 rpc.setRequestHandler(/* ... */);
 ```
 
-Until the request handler is set, the RPC instance won't be able to handle requests.
+Until the request handler is set, the RPC instance can't handle requests, and the ones it receives time out in the other end.
 
 ### <a name='Inferringtheschemafromtherequesthandler'></a>Inferring the schema from the request handler
 
@@ -536,6 +540,8 @@ rpc.addMessageListener("*", (messageName, messageContent) => {
 });
 ```
 
+If a listener throws, the error is reported as an unhandled rejection, and the other listeners are still called.
+
 A listener can be removed with the `removeMessageListener` method:
 
 ```ts
@@ -545,7 +551,7 @@ rpc.removeMessageListener("*", listener);
 
 ## <a name='Theproxyproperty'></a>The `proxy` property
 
-RPC instances also expose a `proxy` property, which is an object that contains both proxies (`request` and `send`). It is an alternative API provided for convenience, for example:
+RPC instances that can make requests and send messages also have a `proxy` property, which is an object that contains both proxies (`request` and `send`). It is an alternative API provided for convenience, for example:
 
 ```ts
 const rpc = createRPC<Schema>(/* ... */).proxy;
@@ -577,8 +583,8 @@ const rpc = createServerRPC<ServerSchema>({
 // client.ts
 import { type ServerSchema } from "./server.js";
 
-const rpc = createClientRPC<ServerSchema>(/* ... */).proxy.request;
-const response = await rpc.hello("world");
+const server = createClientRPC<ServerSchema>(/* ... */).requestProxy;
+const response = await server.hello("world");
 console.log(response); // Hello, world!
 ```
 
@@ -599,7 +605,12 @@ type SymmetricalSchema = RPCSchema<{
 }>;
 
 // rpc-a.ts
-const rpcA = createRPC<SymmetricalSchema>(/* ... */);
+const rpcA = createRPC<SymmetricalSchema>({
+  // ...
+  requestHandler: {
+    hello: ({ name }) => `Hello, ${name}!`,
+  },
+});
 rpcA.addMessageListener("goodbye", () => {
   console.log("Goodbye!");
 });
