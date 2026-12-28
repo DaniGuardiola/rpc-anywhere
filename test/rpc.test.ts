@@ -6,12 +6,14 @@ import { createRPC } from "../src/create-rpc.ts";
 import { createTransportFromMessagePort } from "../src/transports/message-port.ts";
 import {
   type RPCMessageHandlerFn,
+  type RPCTransportHandler,
   type WildcardRPCMessageHandlerFn,
 } from "../src/types.ts";
 import {
   createTestRPCs,
   DEFAULT_MAX_TIME,
   delay,
+  type Schema1,
   type Schema2,
   TIMEOUT_ACCEPTABLE_MARGIN,
 } from "./utils.ts";
@@ -331,6 +333,26 @@ test("proxy object works for requests and messages", async () => {
   await delay(100);
   expect(received1).toBe(3);
   expect(received2).toBe(2);
+});
+
+test("messages that were not sent by an RPC are ignored", async () => {
+  let handler: RPCTransportHandler | undefined;
+  const received: unknown[] = [];
+  createRPC<Schema1, Schema2>({
+    transport: { registerHandler: (newHandler) => (handler = newHandler) },
+    _debugHooks: { onReceive: (packet) => received.push(packet) },
+  }).addMessageListener("*", (name) => received.push(name));
+
+  for (const message of [
+    null,
+    undefined,
+    "text",
+    {},
+    { type: "message" },
+    { type: "other", id: 1 },
+  ])
+    await Promise.resolve(handler?.(message));
+  expect(received).toEqual([]);
 });
 
 // TODO: find a way to run these tests with all actual transports too.

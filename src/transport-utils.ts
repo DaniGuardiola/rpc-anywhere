@@ -48,7 +48,7 @@ export function rpcTransportMessageIn(
 
   let data = message;
   if (transportId != null) {
-    if (message[transportIdKey] !== transportId) return [true];
+    if (message?.[transportIdKey] !== transportId) return [true];
     data = message.data;
   }
   if (filterResult === false) return [true];

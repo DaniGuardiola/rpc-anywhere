@@ -31,6 +31,17 @@ function getErrorMessage(error: unknown): string {
   }
 }
 
+/**
+ * Whether a message was sent by an RPC instance. Transports can also receive
+ * messages from other code, for example when they share a window.
+ */
+function isRPCPacket(message: any) {
+  return (
+    ["request", "response", "message"].includes(message?.type) &&
+    "id" in message
+  );
+}
+
 function missingTransportMethodError(methods: string[], action: string) {
   const methodsString = methods.map((method) => `"${method}"`).join(", ");
   return new Error(
@@ -413,9 +424,8 @@ export function _createRPC<
       | _RPCResponsePacketFromSchema<RemoteSchema["requests"]>
       | _RPCMessagePacketFromSchema<RemoteSchema["messages"]>,
   ) {
+    if (!isRPCPacket(message)) return;
     debugHooks.onReceive?.(message);
-    if (!("type" in message))
-      throw new Error("Message does not contain a type.");
     if (message.type === "request") {
       if (!transport.send || !requestHandler)
         throw missingTransportMethodError(
@@ -458,9 +468,7 @@ export function _createRPC<
       const listeners = messageListeners.get(message.id);
       if (!listeners) return;
       for (const listener of listeners) listener(message.payload);
-      return;
     }
-    throw new Error(`Unexpected RPC message type: ${(message as any).type}`);
   }
 
   // proxy
