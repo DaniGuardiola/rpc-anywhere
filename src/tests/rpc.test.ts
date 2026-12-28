@@ -1,5 +1,9 @@
-import { expect, test } from "bun:test";
+import { runInNewContext } from "node:vm";
 
+import { expect, spyOn, test } from "bun:test";
+
+import { createRPC } from "../create-rpc.js";
+import { createTransportFromMessagePort } from "../transports/message-port.js";
 import {
   type RPCMessageHandlerFn,
   type WildcardRPCMessageHandlerFn,
@@ -34,6 +38,57 @@ test("requestProxy returns the right values", async () => {
   expect(response1).toBe("hello");
   const response2 = await rpc2.requestProxy.method1({ a: 1234 });
   expect(response2).toBe(1234);
+});
+
+test("request() rejects with the message of a non-local failure", async () => {
+  const { rpc1, rpc2 } = createTestRPCs();
+  for (const [failure, message] of [
+    ["nope", "nope"],
+    [runInNewContext('new Error("other realm")'), "other realm"],
+    [null, "null"],
+    [Object.create(null), "Unknown error"],
+  ] as const) {
+    rpc2.setRequestHandler(() => {
+      throw failure;
+    });
+    await expect(rpc1.request("method2", { b: "hello" })).rejects.toThrow(
+      message,
+    );
+  }
+});
+
+test("request() rejects when the response can't be sent", async () => {
+  const { port1, port2 } = new MessageChannel();
+  const { rpc1, rpc2 } = createTestRPCs();
+  rpc1.setTransport(createTransportFromMessagePort(port1));
+  rpc2.setTransport(createTransportFromMessagePort(port2));
+  rpc2.setRequestHandler(() => () => "functions can't be cloned");
+  await expect(rpc1.request("method2", { b: "hello" })).rejects.toThrow(
+    /clone/i,
+  );
+  port1.close();
+});
+
+test("settled requests are released", async () => {
+  const set = spyOn(Map.prototype, "set");
+  try {
+    const { rpc1, rpc2 } = createTestRPCs();
+    await rpc1.request("method2", { b: "hello" });
+    rpc2.setRequestHandler(() => {
+      throw new Error("nope");
+    });
+    await rpc1.request("method2", { b: "hello" }).catch(() => {});
+    const rpc3 = createRPC<Schema2>({
+      transport: { send() {} },
+      maxRequestTime: 1,
+    });
+    await rpc3.request("timesOut").catch(() => {});
+
+    const maps = [...new Set(set.mock.contexts as Map<unknown, unknown>[])];
+    expect(maps.map((map) => map.size)).toEqual([0, 0, 0, 0]);
+  } finally {
+    set.mockRestore();
+  }
 });
 
 test("request() times out for methods that take too long", async () => {
