@@ -434,5 +434,3 @@ test("messages that were not sent by an RPC are ignored", async () => {
     await Promise.resolve(handler?.(message));
   expect(received).toEqual([]);
 });
-
-// TODO: find a way to run these tests with all actual transports too.
