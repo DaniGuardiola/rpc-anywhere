@@ -30,7 +30,7 @@ beforeEach(async () => {
       process.platform === "darwin" ? "webkit" : { type: "chrome", url: false },
   });
   await view.navigate(`${server.url.origin}/parent`);
-});
+}, 30_000); // the first start of Chrome is slow in CI
 afterEach(() => view.close());
 afterAll(() => Promise.all([server.stop(true), otherServer.stop(true)]));
 
