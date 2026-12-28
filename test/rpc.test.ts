@@ -335,6 +335,15 @@ test("proxy object works for requests and messages", async () => {
   expect(received2).toBe(2);
 });
 
+test("maxRequestTime can be longer than what setTimeout supports", async () => {
+  const rpc = createRPC<Schema2>({
+    transport: { send() {} },
+    maxRequestTime: 2 ** 31,
+  });
+  const result = Promise.race([rpc.request.timesOut(), delay(50)]);
+  expect(await result).toBeUndefined();
+});
+
 test("proxies can be returned from async functions", async () => {
   const { rpc1 } = createTestRPCs();
   expect(await Promise.resolve(rpc1.request)).toBe(rpc1.request);

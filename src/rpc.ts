@@ -20,6 +20,7 @@ import {
 
 const MAX_ID = 1e10;
 const DEFAULT_MAX_REQUEST_TIME = 1000;
+const MAX_TIMEOUT = 2 ** 31 - 1; // `setTimeout` fires immediately above this
 
 function getErrorMessage(error: unknown): string {
   try {
@@ -204,9 +205,12 @@ export function _createRPC<
       if (maxRequestTime !== Infinity)
         requestTimeouts.set(
           requestId,
-          setTimeout(() => {
-            reject(new Error("RPC request timed out."));
-          }, maxRequestTime),
+          setTimeout(
+            () => {
+              reject(new Error("RPC request timed out."));
+            },
+            Math.min(maxRequestTime, MAX_TIMEOUT),
+          ),
         );
       debugHooks.onSend?.(request);
       transport.send(request);
