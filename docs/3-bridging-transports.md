@@ -49,7 +49,7 @@ const bridge = createTransportBridge(
 bridge.start();
 
 // renderer.ts
-createTransportBridge(
+const bridge = createTransportBridge(
   createTransportFromElectronIpcRenderer(ipcRenderer),
   createTransportFromMessagePort(window, {
     remotePort: iframe.contentWindow!,

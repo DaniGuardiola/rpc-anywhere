@@ -97,20 +97,50 @@ test("the README example has no type errors", async () => {
 });
 
 test("the message port examples in the docs have no type errors", async () => {
-  const code = await Promise.all(
-    ["docs/1-rpc.md", "docs/3-bridging-transports.md"].map(readCodeBlocks),
-  );
-  const calls = code
-    .flat()
+  const calls = (await readCodeBlocks("docs/1-rpc.md"))
     .join("\n")
     .match(/createTransportFromMessagePort\([^)]*\)/g);
-  expect(calls).toHaveLength(4);
+  expect(calls).toHaveLength(2);
   const errors = typeCheck(
     {
       "docs.ts": `
         import { createTransportFromMessagePort } from "rpc-anywhere";
         declare const iframe: HTMLIFrameElement;
         ${calls?.join(";\n")};
+      `,
+    },
+    { strict: true },
+  );
+  expect(errors).toEqual([]);
+});
+
+test("the example of bridges in the docs has no type errors", async () => {
+  const code = (await readCodeBlocks("docs/3-bridging-transports.md")).join("");
+  const files = Array.from(
+    code.matchAll(/^\/\/ (\S+\.ts)\n(.*?)(?=^\/\/ \S+\.ts\n|$(?![^]))/gms),
+    ([, name, text]) => [
+      name,
+      `import {
+        createRPC,
+        createTransportBridge,
+        createTransportFromMessagePort,
+      } from "rpc-anywhere";
+      ${text}`,
+    ],
+  );
+  expect(files).toHaveLength(4);
+  const errors = typeCheck(
+    {
+      ...Object.fromEntries(files),
+      "globals.d.ts": `
+        type ServerSchema = import("rpc-anywhere").RPCSchema;
+        type IframeSchema = ServerSchema;
+        type CreateTransport = (_: unknown) => import("rpc-anywhere").RPCTransport;
+        declare const createTransportFromWebSocket: CreateTransport;
+        declare const createTransportFromElectronIpcMain: CreateTransport;
+        declare const createTransportFromElectronIpcRenderer: CreateTransport;
+        declare const webSocket: unknown, ipcMain: unknown, ipcRenderer: unknown;
+        declare const iframe: HTMLIFrameElement;
       `,
     },
     { strict: true },
