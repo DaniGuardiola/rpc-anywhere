@@ -234,7 +234,9 @@ export function _createRPC<
    */
   const request = new Proxy(requestFn, {
     get: (target, prop, receiver) => {
-      if (prop in target) return Reflect.get(target, prop, receiver);
+      // a `then` method would make `await` treat this as a promise
+      if (prop === "then" || prop in target)
+        return Reflect.get(target, prop, receiver);
       // @ts-expect-error Not very important.
       return (params: unknown) => requestFn(prop, params);
     },
@@ -284,7 +286,9 @@ export function _createRPC<
    */
   const send = new Proxy(sendFn, {
     get: (target, prop, receiver) => {
-      if (prop in target) return Reflect.get(target, prop, receiver);
+      // a `then` method would make `await` treat this as a promise
+      if (prop === "then" || prop in target)
+        return Reflect.get(target, prop, receiver);
       // @ts-expect-error Not very important.
       return (payload: unknown) => sendFn(prop, payload);
     },

@@ -335,6 +335,12 @@ test("proxy object works for requests and messages", async () => {
   expect(received2).toBe(2);
 });
 
+test("proxies can be returned from async functions", async () => {
+  const { rpc1 } = createTestRPCs();
+  expect(await Promise.resolve(rpc1.request)).toBe(rpc1.request);
+  expect(await Promise.resolve(rpc1.send)).toBe(rpc1.send);
+});
+
 test("requests can't call what every object inherits", async () => {
   const { rpc1, rpc2 } = createTestRPCs();
   const request = rpc1.request as (method: string) => Promise<unknown>;
