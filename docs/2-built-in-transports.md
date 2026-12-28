@@ -312,21 +312,12 @@ const rpc = createRPC<Schema>({
 ```ts
 export function createTransportFromMessagePort(
   port:
-    | MessagePort
-    | Window
-    | Worker
-    | ServiceWorkerContainer
-    | BroadcastChannel,
+    MessagePort | Window | Worker | ServiceWorkerContainer | BroadcastChannel,
   options?: {
     transportId?: string | number;
     filter?: (event: MessageEvent) => boolean;
     remotePort?:
-      | MessagePort
-      | Window
-      | Worker
-      | ServiceWorker
-      | Client
-      | BroadcastChannel;
+      MessagePort | Window | Worker | ServiceWorker | Client | BroadcastChannel;
   },
 ): RPCTransport;
 ```

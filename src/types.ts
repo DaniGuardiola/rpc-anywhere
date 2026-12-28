@@ -88,9 +88,7 @@ export type _RPCMessagePacket<Payload = any> = {
  * A low-level RPC message.
  */
 export type _RPCPacket =
-  | _RPCRequestPacket
-  | _RPCResponsePacket
-  | _RPCMessagePacket;
+  _RPCRequestPacket | _RPCResponsePacket | _RPCMessagePacket;
 
 // requests
 // --------
@@ -209,8 +207,7 @@ export type RPCRequestHandlerObject<
 export type RPCRequestHandler<
   RequestsSchema extends RPCRequestsSchema = RPCRequestsSchema,
 > =
-  | RPCRequestHandlerFn<RequestsSchema>
-  | RPCRequestHandlerObject<RequestsSchema>;
+  RPCRequestHandlerFn<RequestsSchema> | RPCRequestHandlerObject<RequestsSchema>;
 
 type ParamsFromFunction<T extends (...args: any) => any> =
   Parameters<T> extends []
@@ -249,13 +246,15 @@ type RequestDefinitionFromFunction<T extends (...args: any) => any> =
 export type RPCRequestSchemaFromHandler<
   Handler extends RPCRequestHandlerObject,
 > = {
-  -readonly [Method in keyof Omit<Handler, "_"> as Handler[Method] extends (
-    ...args: any
-  ) => any
-    ? // is function
-      Method
-    : // is not function
-      never]: Handler[Method] extends (...args: any) => any
+  -readonly [
+    Method in keyof Omit<Handler, "_"> as Handler[Method] extends (
+      ...args: any
+    ) => any
+      ? // is function
+        Method
+      : // is not function
+        never
+  ]: Handler[Method] extends (...args: any) => any
     ? // is function
       RequestDefinitionFromFunction<Handler[Method]>
     : // is not function

@@ -3,7 +3,10 @@ typeAware = true
 maxWarnings = 0
 
 [lint.rules]
-"@typescript-eslint/no-misused-promises" = ["error", { checksVoidReturn = false }]
+"@typescript-eslint/no-misused-promises" = [
+  "error",
+  { checksVoidReturn = false },
+]
 # payloads can be anything, only the schema types know what they are
 "@typescript-eslint/no-explicit-any" = "off"
 "@typescript-eslint/no-unsafe-argument" = "off"

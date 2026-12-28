@@ -30,12 +30,7 @@ export type RPCMessagePortTransportOptions = Pick<
    * The remote port to send messages to through `postMessage(message)`.
    */
   remotePort?:
-    | MessagePort
-    | Window
-    | Worker
-    | ServiceWorker
-    | Client
-    | BroadcastChannel;
+    MessagePort | Window | Worker | ServiceWorker | Client | BroadcastChannel;
 };
 
 /**
@@ -53,11 +48,7 @@ export function createTransportFromMessagePort(
    * `postMessage(message)`.
    */
   port:
-    | MessagePort
-    | Window
-    | Worker
-    | ServiceWorkerContainer
-    | BroadcastChannel,
+    MessagePort | Window | Worker | ServiceWorkerContainer | BroadcastChannel,
 
   /**
    * Options for the message port transport.

@@ -62,18 +62,12 @@ import { type RPCSchema } from "rpc-anywhere";
 type MySchema = RPCSchema<{
   requests: {
     requestName: {
-      params: {
-        /* request parameters */
-      };
-      response: {
-        /* response content */
-      };
+      params: {/* request parameters */};
+      response: {/* response content */};
     };
   };
   messages: {
-    messageName: {
-      /* message content */
-    };
+    messageName: {/* message content */};
   };
 }>;
 ```
@@ -333,9 +327,7 @@ Transports can be hot-swapped by using the lazy setter, as long as the transport
 Requests are sent using the `request` method:
 
 ```ts
-const response = await rpc.request("requestName", {
-  /* request parameters */
-});
+const response = await rpc.request("requestName", {/* request parameters */});
 ```
 
 The parameters can be omitted if the request doesn't support any (or if they are optional):
@@ -349,9 +341,7 @@ const response = await rpc.request("requestName");
 Alternatively, you can use the request proxy API:
 
 ```ts
-const response = await rpc.request.requestName({
-  /* request parameters */
-});
+const response = await rpc.request.requestName({/* request parameters */});
 ```
 
 The `rpc.request` property acts as a function and as an object at the same time. This has an unfortunate effect: when autocompleting with TypeScript (when you type `rpc.request.`), some suggestions will be properties from the function JavaScript prototype (`apply`, `bind`, `call`...).
@@ -390,25 +380,25 @@ const rpc = createRPC<Schema>({
   requestHandler: {
     requestName(/* request parameters */) {
       /* handle the request */
-      return /* response */;
+      return; /* response */
     },
     // or
     async requestName(/* request parameters */) {
       await doSomething();
       /* handle the request */
-      return /* response */;
+      return; /* response */
     },
 
     // fallback handler
     _(method, params) {
       /* handle requests that don't have a handler defined (not type-safe) */
-      return /* response */;
+      return; /* response */
     },
     // or
     async _(method, params) {
       await doSomething();
       /* handle requests that don't have a handler defined (not type-safe) */
-      return /* response */;
+      return; /* response */
     },
   },
 });
@@ -427,13 +417,13 @@ const rpc = createRPC<Schema>({
   // ...
   requestHandler(method, params) {
     /* handle the request */
-    return /* response */;
+    return; /* response */
   },
   // or
   async requestHandler(method, params) {
     await doSomething();
     /* handle the request */
-    return /* response */;
+    return; /* response */
   },
 });
 ```
@@ -509,9 +499,7 @@ type Schema = RPCSchema<void, typeof myRequestHandler>;
 Messages are sent using the `send` method:
 
 ```ts
-rpc.send("messageName", {
-  /* message content */
-});
+rpc.send("messageName", {/* message content */});
 ```
 
 The content can be omitted if the message doesn't have any or if it's optional:
@@ -523,15 +511,11 @@ rpc.send("messageName");
 Similar to requests, there is a message proxy API you can use:
 
 ```ts
-rpc.send.messageName({
-  /* message content */
-});
+rpc.send.messageName({/* message content */});
 
 // or
 
-rpc.sendProxy.messageName({
-  /* message content */
-});
+rpc.sendProxy.messageName({/* message content */});
 ```
 
 ### <a name='Listeningformessages'></a>Listening for messages
