@@ -19,10 +19,11 @@ test("ports are started when the handler is registered", () => {
 
 test("an unrelated `start` function is not called", () => {
   const start = mock(() => {});
-  const fakeWindow = Object.assign(new EventTarget(), { start });
-  createTransportFromMessagePort(
-    fakeWindow as unknown as Window,
-  ).registerHandler?.(() => {});
+  const fakeWindow = Object.assign(new EventTarget(), {
+    start,
+    postMessage() {},
+  });
+  createTransportFromMessagePort(fakeWindow).registerHandler?.(() => {});
   expect(start).not.toHaveBeenCalled();
 });
 

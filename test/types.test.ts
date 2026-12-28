@@ -33,7 +33,6 @@ async function typeCheck(
         module: "nodenext",
         target: "esnext",
         noEmit: true,
-        skipLibCheck: true,
         types: [],
         ...compilerOptions,
       },
@@ -81,6 +80,108 @@ test.each([true, false])("schemas work with strict: %p", async (strict) => {
       `,
     },
     { strict },
+  );
+  expect(errors).toBe("");
+});
+
+test("no browser types are added to projects that don't have them", async () => {
+  const errors = await typeCheck(
+    {
+      "server.ts": `
+        import {
+          createRPC,
+          createTransportFromMessagePort,
+          type RPCMessageReceiver,
+          type RPCMessageSender,
+          type RPCSchema,
+        } from "rpc-anywhere";
+
+        declare const port: RPCMessageReceiver & RPCMessageSender;
+        createRPC<RPCSchema<{ requests: { hi: void } }>>({
+          transport: createTransportFromMessagePort(port, {
+            filter: (event) => event.data !== null,
+          }),
+        }).request.hi();
+
+        // @ts-expect-error
+        type NoWindow = Window;
+        // @ts-expect-error
+        type NoWorker = Worker;
+        // @ts-expect-error
+        type NoMessagePort = MessagePort;
+        // @ts-expect-error
+        type NoServiceWorker = ServiceWorkerGlobalScope;
+        // @ts-expect-error
+        document;
+        // @ts-expect-error
+        self;
+        // @ts-expect-error
+        importScripts;
+      `,
+    },
+    { lib: ["esnext"] },
+  );
+  expect(errors).toBe("");
+});
+
+test("transports accept browser objects", async () => {
+  const errors = await typeCheck(
+    {
+      "browser.ts": `
+        import {
+          createIframeTransport,
+          createTransportFromBroadcastChannel,
+          createTransportFromMessagePort,
+          createWorkerTransport,
+        } from "rpc-anywhere";
+
+        const worker = new Worker("worker.js");
+        const channel = new BroadcastChannel("channel");
+        createWorkerTransport(worker, { filter: ({ data }) => data.ok });
+        createTransportFromBroadcastChannel(channel);
+        createTransportFromMessagePort(worker);
+        createTransportFromMessagePort(channel);
+        createTransportFromMessagePort(new MessageChannel().port1);
+        createTransportFromMessagePort(window, {
+          remotePort: window.parent,
+          filter: (event) =>
+            event.origin === "https://example.com" && event.source === window.parent,
+        });
+        createTransportFromMessagePort(window, {
+          filter: (event: MessageEvent<string>) => event.isTrusted,
+        });
+        createTransportFromMessagePort(navigator.serviceWorker, {
+          remotePort: navigator.serviceWorker.controller!,
+        });
+        // @ts-expect-error - It can't send messages. Its contentWindow can.
+        createTransportFromMessagePort(document.createElement("iframe"));
+        // @ts-expect-error - It can't send messages without a remotePort.
+        createTransportFromMessagePort(navigator.serviceWorker);
+        createIframeTransport(document.createElement("iframe"));
+        // @ts-expect-error - It isn't an iframe.
+        createIframeTransport(document.createElement("div"));
+      `,
+    },
+    { lib: ["esnext", "dom"] },
+  );
+  expect(errors).toBe("");
+});
+
+test("transports accept objects from a service worker", async () => {
+  const errors = await typeCheck(
+    {
+      "service-worker.ts": `
+        import {
+          createTransportFromMessagePort,
+          createWorkerParentTransport,
+        } from "rpc-anywhere";
+
+        declare const client: Client;
+        createTransportFromMessagePort(self, { remotePort: client });
+        createWorkerParentTransport();
+      `,
+    },
+    { lib: ["esnext", "webworker"] },
   );
   expect(errors).toBe("");
 });

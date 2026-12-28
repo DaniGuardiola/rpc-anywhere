@@ -1,11 +1,38 @@
-/// <reference lib="webworker" />
-
 import {
   rpcTransportMessageIn,
   rpcTransportMessageOut,
   type RPCTransportOptions,
 } from "../transport-utils.ts";
 import { type RPCTransport } from "../types.ts";
+
+/**
+ * An object that receives messages, like a `MessagePort`, a `Window` or a
+ * `Worker`.
+ */
+export type RPCMessageReceiver = {
+  addEventListener(type: "message", listener: (event: any) => void): void;
+  removeEventListener(type: "message", listener: (event: any) => void): void;
+};
+
+/**
+ * An object that messages can be sent to, like a `MessagePort`, a `Window` or a
+ * `Worker`.
+ */
+export type RPCMessageSender = {
+  postMessage(message: any): void;
+};
+
+/**
+ * The properties of a
+ * [`MessageEvent`](https://developer.mozilla.org/en-US/docs/Web/API/MessageEvent).
+ */
+export type RPCMessageEvent = {
+  readonly data: any;
+  readonly lastEventId: string;
+  readonly origin: string;
+  readonly ports: readonly any[];
+  readonly source: any;
+};
 
 /**
  * Options for the message port transport.
@@ -24,14 +51,37 @@ export type RPCMessagePortTransportOptions = Pick<
    * object as its only argument. For example, messages can be filtered
    * based on `event.origin` or `event.source`.
    */
-  filter?: (event: MessageEvent) => boolean;
+  filter?(this: void, event: RPCMessageEvent): boolean;
 
   /**
    * The remote port to send messages to through `postMessage(message)`.
    */
-  remotePort?:
-    MessagePort | Window | Worker | ServiceWorker | Client | BroadcastChannel;
+  remotePort?: RPCMessageSender;
 };
+
+/**
+ * Creates a transport from objects that support `postMessage(message)`
+ * and `addEventListener("message", listener)`. This includes `Window`,
+ * `Worker`, `MessagePort`, and `BroadcastChannel`.
+ *
+ * This is useful for RPCs between, among other things, iframes or workers.
+ *
+ * If messages are received in one object and sent to another, pass the first
+ * one as the port, and the second one in the `remotePort` option. Then, the
+ * port doesn't need to support `postMessage(message)`.
+ */
+export function createTransportFromMessagePort(
+  /**
+   * The local port that will receive "message" events through
+   * `addEventListener("message", listener)`.
+   */
+  port: RPCMessageReceiver,
+
+  /**
+   * Options for the message port transport.
+   */
+  options: RPCMessagePortTransportOptions & { remotePort: RPCMessageSender },
+): RPCTransport;
 
 /**
  * Creates a transport from objects that support `postMessage(message)`
@@ -42,32 +92,35 @@ export type RPCMessagePortTransportOptions = Pick<
  */
 export function createTransportFromMessagePort(
   /**
-   * The local port that will receive and handled "message" events
-   * through `addEventListener("message", listener)`. If the `remotePort`
-   * option is omitted, it will also be used to send messages through
+   * The local port that will receive "message" events through
+   * `addEventListener("message", listener)`. If the `remotePort` option is
+   * omitted, it will also be used to send messages through
    * `postMessage(message)`.
    */
-  port:
-    MessagePort | Window | Worker | ServiceWorkerContainer | BroadcastChannel,
+  port: RPCMessageReceiver & RPCMessageSender,
 
   /**
    * Options for the message port transport.
    */
+  options?: RPCMessagePortTransportOptions,
+): RPCTransport;
+
+export function createTransportFromMessagePort(
+  port: RPCMessageReceiver,
   options: RPCMessagePortTransportOptions = {},
 ): RPCTransport {
   const { filter, remotePort } = options;
 
-  // little white TypeScript lies
-  const local = port as MessagePort;
-  const remote = (remotePort ?? port) as MessagePort;
+  // Without `remotePort`, the types above require a port that can send.
+  const remote = remotePort ?? (port as RPCMessageReceiver & RPCMessageSender);
 
-  let transportHandler: ((event: MessageEvent) => any) | undefined;
+  let transportHandler: ((event: RPCMessageEvent) => void) | undefined;
   return {
     send(data) {
       remote.postMessage(rpcTransportMessageOut(data, options));
     },
     registerHandler(handler) {
-      transportHandler = (event: MessageEvent) => {
+      transportHandler = (event) => {
         const message = event.data;
         const [ignore, data] = rpcTransportMessageIn(message, {
           ...options,
@@ -76,7 +129,7 @@ export function createTransportFromMessagePort(
         if (ignore) return;
         handler(data);
       };
-      local.addEventListener("message", transportHandler);
+      port.addEventListener("message", transportHandler);
       // Ports queue messages until started. This doesn't check for a `start`
       // method because a page's global `start` function is also `window.start`.
       if (typeof MessagePort !== "undefined" && port instanceof MessagePort)
@@ -84,7 +137,7 @@ export function createTransportFromMessagePort(
     },
     unregisterHandler() {
       if (transportHandler)
-        local.removeEventListener("message", transportHandler);
+        port.removeEventListener("message", transportHandler);
     },
   };
 }

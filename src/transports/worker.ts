@@ -1,8 +1,8 @@
-/// <reference lib="webworker" />
-
 import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
+  type RPCMessageReceiver,
+  type RPCMessageSender,
 } from "./message-port.ts";
 
 /**
@@ -33,7 +33,7 @@ export function createWorkerTransport(
   /**
    * The worker instance to create a transport from.
    */
-  worker: Worker,
+  worker: RPCMessageReceiver & RPCMessageSender,
 
   /**
    * Options for the worker transport.

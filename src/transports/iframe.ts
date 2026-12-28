@@ -1,7 +1,7 @@
 import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
-} from "../index.ts";
+} from "./message-port.ts";
 import { type RPCTransport, type RPCTransportHandler } from "../types.ts";
 
 const IFRAME_MSG_KEY = "[iframe-transport]";
@@ -11,10 +11,25 @@ const MIN_RETRY_DELAY = 50;
 const MAX_RETRY_DELAY = 60000;
 
 /**
+ * An iframe element.
+ */
+export type RPCIframeElement = {
+  readonly contentWindow: {
+    postMessage(message: any, targetOrigin: string, transfer: any[]): void;
+  } | null;
+  readonly contentDocument: {
+    readonly URL: string;
+    readonly readyState: string;
+  } | null;
+  addEventListener(type: "load", listener: () => void): void;
+  removeEventListener(type: "load", listener: () => void): void;
+};
+
+/**
  * Whether the iframe is known to be loading. It can't be known if it is
  * cross-origin, because `contentDocument` is `null` then.
  */
-function isLoading({ contentDocument }: HTMLIFrameElement) {
+function isLoading({ contentDocument }: RPCIframeElement) {
   return (
     contentDocument !== null &&
     (contentDocument.URL === "about:blank" ||
@@ -28,7 +43,7 @@ function isLoading({ contentDocument }: HTMLIFrameElement) {
  * the iframe is already listening.
  */
 async function connectToIframe(
-  iframe: HTMLIFrameElement,
+  iframe: RPCIframeElement,
   id: string | number,
   targetOrigin: string,
 ) {
@@ -138,7 +153,7 @@ export async function createIframeTransport(
   /**
    * The iframe element to communicate with.
    */
-  iframe: HTMLIFrameElement,
+  iframe: RPCIframeElement,
   /**
    * Options for the iframe transport.
    */

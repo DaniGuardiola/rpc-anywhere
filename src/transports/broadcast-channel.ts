@@ -2,6 +2,8 @@ import { type RPCTransport } from "../types.ts";
 import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
+  type RPCMessageReceiver,
+  type RPCMessageSender,
 } from "./message-port.ts";
 
 /**
@@ -20,7 +22,7 @@ export function createTransportFromBroadcastChannel(
   /**
    * The broadcast channel instance to create a transport from.
    */
-  channel: BroadcastChannel,
+  channel: RPCMessageReceiver & RPCMessageSender,
   /**
    * Options for the broadcast channel transport.
    */
