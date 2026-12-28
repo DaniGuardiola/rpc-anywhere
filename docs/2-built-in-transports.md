@@ -102,7 +102,7 @@ These functions are asynchronous because the following steps need to be followed
 
 This process ensures that the connection is established and ready to use before creating the transports at both ends. Once completed, the transport can be immediately used.
 
-The iframe has to call `createIframeParentTransport` before it finishes loading, for example at the top level of its script. If it calls it later, the promise of `createIframeTransport` stays pending.
+The iframe has to call `createIframeParentTransport` before it finishes loading, for example at the top level of its script. If it calls it later, the promise of `createIframeTransport` can stay pending.
 
 Using the `transportId` option is recommended to avoid potential conflicts with other messages. It must be unique and match on both ends. If security is a concern, the [`targetOrigin`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin) option should be set to the expected origin of the iframe.
 

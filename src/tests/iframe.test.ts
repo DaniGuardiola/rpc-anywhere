@@ -68,20 +68,38 @@ test("connects to a cross-origin iframe that is still loading", async () => {
   await childTransport;
 });
 
-test("waits for a same-origin iframe to load", async () => {
-  const contentDocument = {
-    URL: "about:blank",
-    readyState: "complete" as const,
-  };
-  const iframe = createMockIframe(contentDocument);
-  let connected = false;
-  const connection = connect(iframe, "loading").then(() => (connected = true));
-  await delay(100);
-  expect(connected).toBe(false);
-  contentDocument.URL = "https://example.com/";
-  iframe.dispatchEvent(new Event("load"));
-  await connection;
+test("connects to a same-origin iframe that has already loaded", async () => {
+  await connect(
+    createMockIframe({ URL: "https://example.com/", readyState: "complete" }),
+    "loaded same-origin",
+  );
 });
+
+test("sends nothing more to the iframe once it is connected", async () => {
+  const iframe = createMockIframe();
+  await connect(iframe, "connected");
+  const postMessage = spyOn(iframe.contentWindow!, "postMessage");
+  iframe.dispatchEvent(new Event("load"));
+  expect(postMessage).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["about:blank", "complete"],
+  ["https://example.com/", "loading"],
+] as const)(
+  "waits for a same-origin iframe to load (%s, %s)",
+  async (URL, readyState) => {
+    const iframe = createMockIframe({ URL, readyState });
+    let connected = false;
+    const connection = connect(iframe, `${URL} ${readyState}`).then(
+      () => (connected = true),
+    );
+    await delay(100);
+    expect(connected).toBe(false);
+    iframe.dispatchEvent(new Event("load"));
+    await connection;
+  },
+);
 
 test("rejects when the target origin is invalid", async () => {
   await expect(

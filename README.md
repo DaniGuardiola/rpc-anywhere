@@ -22,7 +22,7 @@ npm i rpc-anywhere
 
 RPC Anywhere lets you create RPCs in **any** context, as long as a transport layer (a way for messages to move between point A and point B) is provided.
 
-Designed to be the last RPC library you'll ever need, it ships with a few transports out of the box: iframes, Electron IPC, browser extensions, workers...
+Designed to be the last RPC library you'll ever need, it ships with a few transports out of the box: iframes, browser extensions, workers...
 
 <details>
 <summary><b>What is an RPC?</b></summary>

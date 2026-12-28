@@ -66,9 +66,8 @@ export type RPCIframeTransportOptions = Omit<
   transportId?: string | number;
 
   /**
-   * The target origin of the iframe. This is used to restrict the domains
-   * that can communicate with the iframe. If not set, the iframe will accept
-   * messages from any origin. [Learn more about `targetOrigin` on MDN.](
+   * The origin that the iframe must have. If not set, it connects to whatever
+   * page is in the iframe. [Learn more about `targetOrigin` on MDN.](
    * https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin)
    *
    * @default "*"
@@ -81,8 +80,8 @@ export type RPCIframeTransportOptions = Omit<
  * process because it requires waiting for the iframe to load and signal that
  * it's ready to receive messages.
  *
- * The target iframe must use `createIframeParentTransport` with a matching
- * `transportId` or `filter` option (if set).
+ * The target iframe must use `createIframeParentTransport` with the same
+ * `transportId` (if set).
  *
  * Uses `MessageChannel` under the hood. [Learn more about the Channel Messaging
  * API on MDN.](https://developer.mozilla.org/en-US/docs/Web/API/Channel_Messaging_API/Using_channel_messaging)
@@ -170,8 +169,8 @@ export type RPCIframeParentTransportOptions = Omit<
  * is an asynchronous process because it requires waiting for the parent window
  * to connect to the iframe.
  *
- * The parent window must use `createIframeTransport` with a matching
- * `transportId` or `filter` option (if set).
+ * The parent window must use `createIframeTransport` with the same
+ * `transportId` (if set).
  *
  * Using the `transportId` option is recommended to avoid conflicts with other
  * connections.
