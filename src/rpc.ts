@@ -429,6 +429,15 @@ export function _createRPC<
   // message handling
   // ----------------
 
+  // async so that an error in a listener is reported without stopping the rest
+  // eslint-disable-next-line @typescript-eslint/require-await
+  async function callListener<Args extends unknown[]>(
+    listener: (...args: Args) => void,
+    ...args: Args
+  ) {
+    listener(...args);
+  }
+
   async function handler(
     message:
       | _RPCRequestPacketFromSchema<Schema["requests"]>
@@ -475,10 +484,11 @@ export function _createRPC<
     }
     if (message.type === "message") {
       for (const listener of wildcardMessageListeners)
-        listener(message.id, message.payload);
+        void callListener(listener, message.id, message.payload);
       const listeners = messageListeners.get(message.id);
       if (!listeners) return;
-      for (const listener of listeners) listener(message.payload);
+      for (const listener of listeners)
+        void callListener(listener, message.payload);
     }
   }
 

@@ -289,6 +289,23 @@ test("wildcard message handler works", async () => {
   expect(lastPayloadReceived).toBe("third");
 });
 
+test("a listener that throws doesn't stop the others", async () => {
+  // in another process because `bun test` fails when there are unhandled errors
+  const script = `
+    import { createTestRPCs } from "./utils.ts";
+    process.on("unhandledRejection", (error) => console.log(error.message));
+    const { rpc1, rpc2 } = createTestRPCs();
+    rpc1.addMessageListener("*", () => { throw new Error("error 1"); });
+    rpc1.addMessageListener("message2", () => { throw new Error("error 2"); });
+    rpc1.addMessageListener("message2", (payload) => console.log(payload));
+    rpc2.send.message2("second");
+  `;
+  const output = await Bun.$`${process.execPath} -e ${script}`
+    .cwd(import.meta.dir)
+    .text();
+  expect(output).toBe("second\nerror 1\nerror 2\n");
+});
+
 test("proxy object works for requests and messages", async () => {
   const { rpc1, rpc2 } = createTestRPCs();
 
