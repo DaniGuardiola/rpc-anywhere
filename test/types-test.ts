@@ -57,6 +57,23 @@ rpc.send("undefinedMessage", { a: 1, b: "2" });
 // @ts-expect-error - Expected error.
 rpc.send.undefinedMessage({ a: 1, b: "2" });
 
+// - names that proxies can't have
+
+const thenRPC =
+  createRPC<
+    RPCSchema<{ requests: { then: void }; messages: { then: void } }>
+  >();
+thenRPC.request("then");
+thenRPC.send("then");
+// @ts-expect-error - Expected error.
+thenRPC.request.then();
+// @ts-expect-error - Expected error.
+thenRPC.requestProxy.then();
+// @ts-expect-error - Expected error.
+thenRPC.send.then();
+// @ts-expect-error - Expected error.
+thenRPC.sendProxy.then();
+
 // handling requests
 // -----------------
 

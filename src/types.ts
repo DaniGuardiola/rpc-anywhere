@@ -273,10 +273,11 @@ export type RPCRequestOptions = {
 };
 
 /**
- * A request proxy that allows calling requests as methods.
+ * A request proxy that allows calling requests as methods. It doesn't have
+ * `then` because `await` would treat it as a promise.
  */
 export type RPCRequestsProxy<RequestsSchema extends RPCRequestsSchema> = {
-  [K in keyof RequestsSchema]: (
+  [K in keyof RequestsSchema as Exclude<K, "then">]: (
     ...args: "params" extends keyof RequestsSchema[K]
       ? undefined extends RequestsSchema[K]["params"]
         ? [params?: RequestsSchema[K]["params"]]
@@ -337,10 +338,11 @@ export type WildcardRPCMessageHandlerFn<
 ) => void;
 
 /**
- * A message proxy that allows sending messages through methods.
+ * A message proxy that allows sending messages through methods. It doesn't have
+ * `then` because `await` would treat it as a promise.
  */
 export type RPCMessagesProxy<MessagesSchema extends RPCMessagesSchema> = {
-  [K in keyof MessagesSchema]-?: (
+  [K in keyof MessagesSchema as Exclude<K, "then">]-?: (
     ...args: void extends MessagesSchema[K]
       ? []
       : undefined extends MessagesSchema[K]
