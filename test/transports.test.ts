@@ -59,7 +59,7 @@ function connectBridge(): TransportPair {
 }
 
 // there are no extension ports outside of a browser, so these imitate them
-function connectBrowserRuntimePorts(): TransportPair {
+function createBrowserRuntimePorts() {
   type Listener = (message: any, port: RPCBrowserRuntimePort) => void;
   const createPort = (listeners: Set<Listener>, remote: Set<Listener>) => {
     const port: RPCBrowserRuntimePort = {
@@ -77,15 +77,19 @@ function connectBrowserRuntimePorts(): TransportPair {
   };
   const listenersA = new Set<Listener>();
   const listenersB = new Set<Listener>();
+  return [
+    createPort(listenersA, listenersB),
+    createPort(listenersB, listenersA),
+  ] as const;
+}
+
+function connectBrowserRuntimePorts(): TransportPair {
+  const [portA, portB] = createBrowserRuntimePorts();
   const filter = (_message: unknown, port: RPCBrowserRuntimePort) =>
     port.name === "test";
   return [
-    createTransportFromBrowserRuntimePort(createPort(listenersA, listenersB), {
-      filter,
-    }),
-    createTransportFromBrowserRuntimePort(createPort(listenersB, listenersA), {
-      filter,
-    }),
+    createTransportFromBrowserRuntimePort(portA, { filter }),
+    createTransportFromBrowserRuntimePort(portB, { filter }),
     () => {},
   ];
 }
@@ -122,6 +126,42 @@ test.each([
   await Bun.sleep(10);
   expect(a.received).toEqual(["from B"]);
   close();
+});
+
+test("the options object can be reused for another transport", async () => {
+  const { port1, port2 } = new MessageChannel();
+  const [portA, portB] = createBrowserRuntimePorts();
+  type Options = { transportId: string };
+  for (const [createLocal, createRemote] of [
+    [
+      (options: Options) => createTransportFromMessagePort(port1, options),
+      (options: Options) => createTransportFromMessagePort(port2, options),
+    ],
+    [
+      (options: Options) =>
+        createTransportFromBrowserRuntimePort(portA, options),
+      (options: Options) =>
+        createTransportFromBrowserRuntimePort(portB, options),
+    ],
+  ] as const) {
+    const options = { transportId: "A" };
+    const localA = createLocal(options);
+    options.transportId = "B";
+    const localB = createLocal(options);
+
+    const received: string[] = [];
+    localA.registerHandler?.((message) => received.push(`A got ${message}`));
+    localB.registerHandler?.((message) => received.push(`B got ${message}`));
+    const remoteA = createRemote({ transportId: "A" });
+    const remoteB = createRemote({ transportId: "B" });
+    remoteA.registerHandler?.((message) => received.push(message));
+    remoteA.send?.("a");
+    remoteB.send?.("b");
+    localA.send?.("from A");
+    await Bun.sleep(10);
+    expect(received.sort()).toEqual(["A got a", "B got b", "from A"]);
+  }
+  port1.close();
 });
 
 test("requests and messages work with a worker", async () => {

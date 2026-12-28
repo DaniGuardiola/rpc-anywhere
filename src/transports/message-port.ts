@@ -111,6 +111,7 @@ export function createTransportFromMessagePort(
   port: RPCMessageReceiver,
   options: RPCMessagePortTransportOptions = {},
 ): RPCTransport {
+  options = { ...options }; // the object can be reused with other options
   const { filter, remotePort } = options;
 
   // Without `remotePort`, the types above require a port that can send.

@@ -55,6 +55,7 @@ export function createTransportFromBrowserRuntimePort(
    */
   options: RPCBrowserRuntimePortTransportOptions = {},
 ): RPCTransport {
+  options = { ...options }; // the object can be reused with other options
   const { filter } = options;
   let transportHandler:
     ((message: any, port: RPCBrowserRuntimePort) => void) | undefined;

@@ -134,6 +134,7 @@ export async function createIframeTransport(
    */
   options: RPCIframeTransportOptions = {},
 ): Promise<RPCTransport> {
+  options = { ...options }; // the object can be reused with other options
   const { transportId = "default", targetOrigin = "*" } = options;
   const port = await connectToIframe(iframe, transportId, targetOrigin);
   const transport = createTransportFromMessagePort(port, options);
@@ -226,6 +227,7 @@ export type RPCIframeParentTransportOptions = Omit<
 export async function createIframeParentTransport(
   options: RPCIframeParentTransportOptions = {},
 ) {
+  options = { ...options }; // the object can be reused with other options
   const { transportId = "default", allowedOrigin = "*" } = options;
   const port = await waitForInit(transportId, allowedOrigin);
   port.postMessage(IFRAME_READY_MSG);

@@ -126,6 +126,21 @@ test("the filter gets the original event of messages that arrive early", async (
   expect(trusted).toEqual([true, true, true]);
 });
 
+test("the options object can be reused while connecting to an iframe", async () => {
+  const response = await inParent(async (src) => {
+    const options = { transportId: "default" };
+    const connection = rpcAnywhere.createIframeTransport(
+      addIframe(src),
+      options,
+    );
+    options.transportId = "another";
+    return await rpcAnywhere
+      .createRPC<ChildSchema>({ transport: await connection })
+      .request.hi();
+  }, `${childUrls["same-origin"]}?transportId=default`);
+  expect(response).toBe("hi");
+});
+
 test("message ports from another window are started", async () => {
   const response = await inParent(async () => {
     const { contentWindow } = await addOtherIframe();
