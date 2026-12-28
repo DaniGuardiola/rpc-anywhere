@@ -86,6 +86,10 @@ export function createTransportFromMessagePort(
         handler(data);
       };
       local.addEventListener("message", transportHandler);
+      // Ports queue messages until started. This doesn't check for a `start`
+      // method because a page's global `start` function is also `window.start`.
+      if (typeof MessagePort !== "undefined" && port instanceof MessagePort)
+        port.start();
     },
     unregisterHandler() {
       if (transportHandler)
@@ -93,5 +97,3 @@ export function createTransportFromMessagePort(
     },
   };
 }
-
-// TODO: message port transport tests.
