@@ -182,15 +182,21 @@ export async function createIframeTransport(
   };
 }
 
-async function waitForInit(id: string | number) {
+async function waitForInit(
+  id: string | number,
+  allowedOrigin: string | readonly string[],
+) {
+  const allowedOrigins = [allowedOrigin].flat();
   return new Promise<MessagePort>((resolve) => {
     window.addEventListener("message", function init(event) {
-      const { data, ports } = event;
+      const { data, origin, ports, source } = event;
       const [port] = ports;
-      if (data[IFRAME_MSG_KEY] === id && port) {
-        window.removeEventListener("message", init);
-        resolve(port);
-      }
+      if (source !== window.parent || data?.[IFRAME_MSG_KEY] !== id || !port)
+        return;
+      if (!allowedOrigins.includes("*") && !allowedOrigins.includes(origin))
+        return;
+      window.removeEventListener("message", init);
+      resolve(port);
     });
   });
 }
@@ -208,6 +214,16 @@ export type RPCIframeParentTransportOptions = Omit<
    * the connection.
    */
   transportId?: string | number;
+
+  /**
+   * The origin of the parent window, or a list of them. Connections from pages
+   * with any other origin are ignored. They must be written like in
+   * [`event.origin`](https://developer.mozilla.org/en-US/docs/Web/API/MessageEvent/origin):
+   * `"https://example.com"`, without a slash at the end.
+   *
+   * @default "*"
+   */
+  allowedOrigin?: string | readonly string[];
 };
 
 /**
@@ -217,6 +233,9 @@ export type RPCIframeParentTransportOptions = Omit<
  *
  * The parent window must use `createIframeTransport` with a matching
  * `transportId` or `filter` option (if set).
+ *
+ * Only the parent window can connect. If the iframe can be embedded by pages
+ * that you don't trust, set the `allowedOrigin` option.
  *
  * Using the `transportId` option is recommended to avoid conflicts with other
  * connections.
@@ -233,7 +252,8 @@ export type RPCIframeParentTransportOptions = Omit<
 export async function createIframeParentTransport(
   options: RPCIframeParentTransportOptions = {},
 ) {
-  const port = await waitForInit(options.transportId ?? "default");
+  const { transportId = "default", allowedOrigin = "*" } = options;
+  const port = await waitForInit(transportId, allowedOrigin);
   port.postMessage(IFRAME_READY_MSG);
   return createTransportFromMessagePort(port, options);
 }

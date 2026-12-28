@@ -110,3 +110,58 @@ test("keeps what the iframe sends before the parent creates its RPC", async () =
   }, childUrls["cross-origin"]);
   expect(received).toEqual(["first", "second"]);
 });
+
+test("the iframe only accepts connections from its parent", async () => {
+  const result = await inParent(async (src) => {
+    const iframe = addIframe(src);
+    await new Promise((resolve) => iframe.addEventListener("load", resolve));
+    const sibling = document.createElement("iframe");
+    sibling.srcdoc = `<script>
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => parent.document.title = "connected to a sibling";
+      const message = { "[iframe-transport]": "default" };
+      parent.frames[0].postMessage(message, "*", [port2]);
+    </script>`;
+    document.body.append(sibling);
+    await delay(200);
+    if (document.title) return document.title;
+    const transport = await rpcAnywhere.createIframeTransport(iframe);
+    return await rpcAnywhere.createRPC<ChildSchema>({ transport }).request.hi();
+  }, childUrls["cross-origin"]);
+  expect(result).toBe("hi");
+});
+
+test("the iframe only accepts connections from the allowed origins", async () => {
+  const connect = (allowedOrigins: string[]) =>
+    inParent(
+      (src) =>
+        Promise.race([
+          rpcAnywhere
+            .createIframeTransport(addIframe(src))
+            .then(() => "connected"),
+          delay(500).then(() => "timed out"),
+        ]),
+      `${childUrls["cross-origin"]}?${new URLSearchParams(
+        allowedOrigins.map((origin) => ["allowedOrigin", origin]),
+      )}`,
+    );
+  const { origin } = server.url;
+  expect(await connect([origin])).toBe("connected");
+  expect(await connect(["https://example.com", origin])).toBe("connected");
+  expect(await connect(["https://example.com"])).toBe("timed out");
+});
+
+test("the iframe ignores other messages while it waits", async () => {
+  const errors = await inParent(async (src) => {
+    const iframe = addIframe(src);
+    await new Promise((resolve) => iframe.addEventListener("load", resolve));
+    const errors: string[] = [];
+    iframe.contentWindow!.addEventListener("error", ({ message }) =>
+      errors.push(message),
+    );
+    iframe.contentWindow!.postMessage(null);
+    await rpcAnywhere.createIframeTransport(iframe);
+    return errors;
+  }, childUrls["same-origin"]);
+  expect(errors).toEqual([]);
+});

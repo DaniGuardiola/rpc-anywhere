@@ -12,7 +12,10 @@ export type ChildSchema = RPCSchema<{
 
 const params = new URLSearchParams(location.search);
 await delay(Number(params.get("connectAfter")));
-const transport = await createIframeParentTransport();
+const allowedOrigin = params.getAll("allowedOrigin");
+const transport = await createIframeParentTransport(
+  allowedOrigin.length > 0 ? { allowedOrigin } : {},
+);
 await delay(Number(params.get("createRPCAfter")));
 const rpc = createRPC<ChildSchema>({
   transport,
