@@ -14,7 +14,8 @@ export type RPCTransportOptions = {
   /**
    * A filter function that determines if a message should be processed or
    * ignored. Like the `transportId` option, but more flexible to allow for
-   * more complex use-cases.
+   * more complex use-cases. If both are used, it is only called for messages
+   * with a matching ID.
    */
   filter?: () => boolean | undefined;
 };
@@ -40,17 +41,11 @@ export function rpcTransportMessageIn(
   options: RPCTransportOptions,
 ): [ignore: false, message: any] | [ignore: true] {
   const { transportId, filter } = options;
-  const filterResult = filter?.();
-  if (transportId != null && filterResult != null)
-    throw new Error(
-      "Cannot use both `transportId` and `filter` at the same time",
-    );
-
   let data = message;
   if (transportId != null) {
-    if (message[transportIdKey] !== transportId) return [true];
+    if (message?.[transportIdKey] !== transportId) return [true];
     data = message.data;
   }
-  if (filterResult === false) return [true];
+  if (filter?.() === false) return [true];
   return [false, data];
 }

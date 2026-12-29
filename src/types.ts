@@ -1,4 +1,4 @@
-import { type _RPCOptions, type RPCInstance } from "./rpc.js";
+import { type _RPCOptions, type RPCInstance } from "./rpc.ts";
 
 // data
 // ----
@@ -88,9 +88,7 @@ export type _RPCMessagePacket<Payload = any> = {
  * A low-level RPC message.
  */
 export type _RPCPacket =
-  | _RPCRequestPacket
-  | _RPCResponsePacket
-  | _RPCMessagePacket;
+  _RPCRequestPacket | _RPCResponsePacket | _RPCMessagePacket;
 
 // requests
 // --------
@@ -165,7 +163,7 @@ export type RPCRequestHandlerFn<
    * The parameters that have been passed.
    */
   params: RPCRequestParams<RequestsSchema, Method>,
-) => any | Promise<any>;
+) => any;
 /**
  * A request handler in "object" form.
  */
@@ -209,8 +207,7 @@ export type RPCRequestHandlerObject<
 export type RPCRequestHandler<
   RequestsSchema extends RPCRequestsSchema = RPCRequestsSchema,
 > =
-  | RPCRequestHandlerFn<RequestsSchema>
-  | RPCRequestHandlerObject<RequestsSchema>;
+  RPCRequestHandlerFn<RequestsSchema> | RPCRequestHandlerObject<RequestsSchema>;
 
 type ParamsFromFunction<T extends (...args: any) => any> =
   Parameters<T> extends []
@@ -249,13 +246,15 @@ type RequestDefinitionFromFunction<T extends (...args: any) => any> =
 export type RPCRequestSchemaFromHandler<
   Handler extends RPCRequestHandlerObject,
 > = {
-  -readonly [Method in keyof Omit<Handler, "_"> as Handler[Method] extends (
-    ...args: any
-  ) => any
-    ? // is function
-      Method
-    : // is not function
-      never]: Handler[Method] extends (...args: any) => any
+  -readonly [
+    Method in keyof Omit<Handler, "_"> as Handler[Method] extends (
+      ...args: any
+    ) => any
+      ? // is function
+        Method
+      : // is not function
+        never
+  ]: Handler[Method] extends (...args: any) => any
     ? // is function
       RequestDefinitionFromFunction<Handler[Method]>
     : // is not function
@@ -263,10 +262,22 @@ export type RPCRequestSchemaFromHandler<
 };
 
 /**
- * A request proxy that allows calling requests as methods.
+ * Options for a single request.
+ */
+export type RPCRequestOptions = {
+  /**
+   * The maximum time to wait for a response, in milliseconds. It replaces the
+   * `maxRequestTime` option of the RPC instance for this request.
+   */
+  maxRequestTime?: number;
+};
+
+/**
+ * A request proxy that allows calling requests as methods. It doesn't have
+ * `then` because `await` would treat it as a promise.
  */
 export type RPCRequestsProxy<RequestsSchema extends RPCRequestsSchema> = {
-  [K in keyof RequestsSchema]: (
+  [K in keyof RequestsSchema as Exclude<K, "then">]: (
     ...args: "params" extends keyof RequestsSchema[K]
       ? undefined extends RequestsSchema[K]["params"]
         ? [params?: RequestsSchema[K]["params"]]
@@ -327,10 +338,11 @@ export type WildcardRPCMessageHandlerFn<
 ) => void;
 
 /**
- * A message proxy that allows sending messages through methods.
+ * A message proxy that allows sending messages through methods. It doesn't have
+ * `then` because `await` would treat it as a promise.
  */
 export type RPCMessagesProxy<MessagesSchema extends RPCMessagesSchema> = {
-  [K in keyof MessagesSchema]-?: (
+  [K in keyof MessagesSchema as Exclude<K, "then">]-?: (
     ...args: void extends MessagesSchema[K]
       ? []
       : undefined extends MessagesSchema[K]
@@ -432,7 +444,7 @@ type OptionsByRemoteSchema<RemoteSchema extends RPCSchema> =
 
 /**
  * Options for creating an RPC instance, tailored to a specific
- * set of schemas. Options will be ommitted if they are not
+ * set of schemas. Options will be omitted if they are not
  * supported according to the schemas.
  *
  * For example, if the remote schema doesn't have a `requests`
@@ -486,7 +498,7 @@ type MethodsByRemoteSchemaAndLocalSchema<
 
 /**
  * An RPC instance type, tailored to a specific set of schemas.
- * Methods will be ommitted if they are not supported according
+ * Methods will be omitted if they are not supported according
  * to the schemas.
  *
  * For example, if the remote schema doesn't have a `requests`

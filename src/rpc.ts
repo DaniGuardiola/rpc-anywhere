@@ -11,15 +11,17 @@ import {
   type RPCMessagesProxy,
   type RPCRequestHandler,
   type RPCRequestHandlerFn,
+  type RPCRequestOptions,
   type RPCRequestResponse,
   type RPCRequestsProxy,
   type RPCSchema,
   type RPCTransport,
   type WildcardRPCMessageHandlerFn,
-} from "./types.js";
+} from "./types.ts";
 
 const MAX_ID = 1e10;
 const DEFAULT_MAX_REQUEST_TIME = 1000;
+const MAX_TIMEOUT = 2 ** 31 - 1; // `setTimeout` fires immediately above this
 
 function getErrorMessage(error: unknown): string {
   try {
@@ -28,6 +30,25 @@ function getErrorMessage(error: unknown): string {
   } catch {
     // reading a property or converting a thrown value can throw too
     return "Unknown error";
+  }
+}
+
+/**
+ * Whether a message looks like the ones that RPC instances send. Transports can
+ * also receive messages from other code, for example when they share a window.
+ */
+function isRPCPacket(message: any) {
+  switch (message?.type) {
+    case "request":
+      return "id" in message && "method" in message;
+    case "response":
+      return (
+        typeof message.id === "number" && typeof message.success === "boolean"
+      );
+    case "message":
+      return "id" in message;
+    default:
+      return false;
   }
 }
 
@@ -130,7 +151,10 @@ export function _createRPC<
       return;
     }
     requestHandler = (method: keyof Schema["requests"], params: any) => {
-      const handlerFn = handler[method];
+      // what every object inherits, like `toString`, is not a handler
+      const isInherited =
+        method in Object.prototype && !Object.hasOwn(handler, method);
+      const handlerFn = isInherited ? undefined : handler[method];
       if (handlerFn) return handlerFn(params);
       const fallbackHandler = handler._;
       if (!fallbackHandler)
@@ -144,7 +168,8 @@ export function _createRPC<
   // options
   // -------
 
-  const { maxRequestTime = DEFAULT_MAX_REQUEST_TIME } = options;
+  const { maxRequestTime: defaultMaxRequestTime = DEFAULT_MAX_REQUEST_TIME } =
+    options;
   if (options.transport) setTransport(options.transport);
   if (options.requestHandler) setRequestHandler(options.requestHandler);
   if (options._debugHooks) _setDebugHooks(options._debugHooks);
@@ -171,11 +196,17 @@ export function _createRPC<
     method: Method,
     ...args: "params" extends keyof RemoteSchema["requests"][Method]
       ? undefined extends RemoteSchema["requests"][Method]["params"]
-        ? [params?: RemoteSchema["requests"][Method]["params"]]
-        : [params: RemoteSchema["requests"][Method]["params"]]
-      : []
+        ? [
+            params?: RemoteSchema["requests"][Method]["params"],
+            options?: RPCRequestOptions,
+          ]
+        : [
+            params: RemoteSchema["requests"][Method]["params"],
+            options?: RPCRequestOptions,
+          ]
+      : [params?: undefined, options?: RPCRequestOptions]
   ): Promise<RPCRequestResponse<RemoteSchema["requests"], Method>> {
-    const params = args[0];
+    const [params, { maxRequestTime = defaultMaxRequestTime } = {}] = args;
     const requestId = getRequestId();
     return new Promise((resolve, reject) => {
       if (!transport.send)
@@ -187,13 +218,17 @@ export function _createRPC<
         params,
       };
       requestListeners.set(requestId, { resolve, reject });
-      if (maxRequestTime !== Infinity)
-        requestTimeouts.set(
-          requestId,
-          setTimeout(() => {
-            reject(new Error("RPC request timed out."));
-          }, maxRequestTime),
+      const startTimeout = (time: number) => {
+        const timeout = setTimeout(
+          () => {
+            if (time > MAX_TIMEOUT) startTimeout(time - MAX_TIMEOUT);
+            else reject(new Error("RPC request timed out."));
+          },
+          Math.min(time, MAX_TIMEOUT),
         );
+        requestTimeouts.set(requestId, timeout);
+      };
+      if (maxRequestTime !== Infinity) startTimeout(maxRequestTime);
       debugHooks.onSend?.(request);
       transport.send(request);
     }).finally(() => {
@@ -220,7 +255,9 @@ export function _createRPC<
    */
   const request = new Proxy(requestFn, {
     get: (target, prop, receiver) => {
-      if (prop in target) return Reflect.get(target, prop, receiver);
+      // a `then` method would make `await` treat this as a promise
+      if (prop === "then" || prop in target)
+        return Reflect.get(target, prop, receiver);
       // @ts-expect-error Not very important.
       return (params: unknown) => requestFn(prop, params);
     },
@@ -270,7 +307,9 @@ export function _createRPC<
    */
   const send = new Proxy(sendFn, {
     get: (target, prop, receiver) => {
-      if (prop in target) return Reflect.get(target, prop, receiver);
+      // a `then` method would make `await` treat this as a promise
+      if (prop === "then" || prop in target)
+        return Reflect.get(target, prop, receiver);
       // @ts-expect-error Not very important.
       return (payload: unknown) => sendFn(prop, payload);
     },
@@ -407,15 +446,23 @@ export function _createRPC<
   // message handling
   // ----------------
 
+  // async so that an error in a listener is reported without stopping the rest
+  // eslint-disable-next-line @typescript-eslint/require-await
+  async function callListener<Args extends unknown[]>(
+    listener: (...args: Args) => void,
+    ...args: Args
+  ) {
+    listener(...args);
+  }
+
   async function handler(
     message:
       | _RPCRequestPacketFromSchema<Schema["requests"]>
       | _RPCResponsePacketFromSchema<RemoteSchema["requests"]>
       | _RPCMessagePacketFromSchema<RemoteSchema["messages"]>,
   ) {
+    if (!isRPCPacket(message)) return;
     debugHooks.onReceive?.(message);
-    if (!("type" in message))
-      throw new Error("Message does not contain a type.");
     if (message.type === "request") {
       if (!transport.send || !requestHandler)
         throw missingTransportMethodError(
@@ -454,13 +501,12 @@ export function _createRPC<
     }
     if (message.type === "message") {
       for (const listener of wildcardMessageListeners)
-        listener(message.id, message.payload);
+        void callListener(listener, message.id, message.payload);
       const listeners = messageListeners.get(message.id);
       if (!listeners) return;
-      for (const listener of listeners) listener(message.payload);
-      return;
+      for (const listener of listeners)
+        void callListener(listener, message.payload);
     }
-    throw new Error(`Unexpected RPC message type: ${(message as any).type}`);
   }
 
   // proxy

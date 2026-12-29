@@ -1,9 +1,9 @@
-/// <reference lib="webworker" />
-
 import {
   createTransportFromMessagePort,
   type RPCMessagePortTransportOptions,
-} from "./message-port.js";
+  type RPCMessageReceiver,
+  type RPCMessageSender,
+} from "./message-port.ts";
 
 /**
  * Options for the worker transport.
@@ -18,7 +18,7 @@ export type RPCWorkerTransportOptions = Omit<
  * [`Worker`](https://developer.mozilla.org/en-US/docs/Web/API/Worker)
  * from the parent context.
  *
- * The target worker must must use `createWorkerParentTransport` with a matching
+ * The target worker must use `createWorkerParentTransport` with a matching
  * `transportId` or `filter` option (if set).
  *
  * @example
@@ -28,12 +28,13 @@ export type RPCWorkerTransportOptions = Omit<
  *   transport: createWorkerTransport(worker),
  *   // ...
  * });
+ * ```
  */
 export function createWorkerTransport(
   /**
    * The worker instance to create a transport from.
    */
-  worker: Worker,
+  worker: RPCMessageReceiver & RPCMessageSender,
 
   /**
    * Options for the worker transport.
@@ -65,6 +66,7 @@ export type RPCWorkerParentTransportOptions = Omit<
  *   transport: createWorkerParentTransport(),
  *   // ...
  * });
+ * ```
  */
 export function createWorkerParentTransport(
   /**

@@ -1,26 +1,50 @@
 {
   "name": "rpc-anywhere",
-  "description": "Create a type-safe RPC anywhere.",
-  "version": "1.7.1",
-  "author": {
-    "email": "hi@daniguardio.la",
-    "name": "Dani Guardiola",
-    "url": "https://dio.la/"
-  },
-  "license": "MIT",
+  "version": "2.0.0",
+  "description": "Call functions in an iframe, a worker or a browser extension as if they were local, with types on both sides.",
+  "keywords": [
+    "rpc",
+    "typescript",
+    "iframe",
+    "web-worker",
+    "postmessage",
+    "browser-extension",
+    "message-port"
+  ],
   "homepage": "https://github.com/DaniGuardiola/rpc-anywhere#readme",
   "bugs": "https://github.com/DaniGuardiola/rpc-anywhere/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DaniGuardiola/rpc-anywhere.git"
   },
+  "license": "MIT",
+  "author": {
+    "name": "Dani Guardiola",
+    "email": "github.contact@alias.dio.la",
+    "url": "https://dio.la/"
+  },
   "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "files": [
-    "dist"
+    "dist",
+    "src"
   ],
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "prepare": "tshy",
-    "test": "bun test src/tests",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "check:package": "scripts/check-package.sh",
+    "prepack": "bun run build",
     "build-demo:js": "bun build demo/*.ts --outdir ./demo",
     "build-demo:css": "tailwindcss -i demo/tailwind.css -o demo/style.css",
     "build-demo": "bun --bun conc bun:build-demo:*",
@@ -30,46 +54,15 @@
     "demo": "bun --bun conc -k bun:demo:*",
     "build-pages": "bun run build-demo && bun scripts/build-demo-pages.ts"
   },
-  "dependencies": {
-    "browser-namespace": "^1.4.0"
-  },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
     "@changesets/cli": "^3.2.0",
-    "@typescript-eslint/eslint-plugin": "^7.1.0",
-    "@typescript-eslint/parser": "^7.1.0",
-    "bun-types": "latest",
+    "@types/bun": "^1.5.0",
     "concurrently": "^8.2.2",
-    "eslint": "^8.57.0",
-    "eslint-plugin-import": "^2.29.1",
-    "eslint-plugin-simple-import-sort": "^12.0.0",
-    "prettier": "^3.2.5",
+    "publint": "^0.3.25",
     "servor": "^4.0.2",
     "tailwindcss": "^3.4.1",
-    "tshy": "^1.11.1",
-    "typescript": "^5.3.3"
+    "typescript": "^7.1.2"
   },
-  "tshy": {
-    "exports": {
-      "./package.json": "./package.json",
-      ".": "./src/index.ts"
-    },
-    "exclude": [
-      "./src/tests/**/*"
-    ]
-  },
-  "exports": {
-    "./package.json": "./package.json",
-    ".": {
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/commonjs/index.d.ts",
-        "default": "./dist/commonjs/index.js"
-      }
-    }
-  },
-  "main": "./dist/commonjs/index.js",
-  "types": "./dist/commonjs/index.d.ts"
+  "packageManager": "bun@1.5.0"
 }

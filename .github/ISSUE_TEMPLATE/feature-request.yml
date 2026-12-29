@@ -1,0 +1,15 @@
+name: 💡 Request a feature
+description: Suggest a feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like to do?
+      description: The use case matters more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you work around it today?

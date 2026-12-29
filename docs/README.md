@@ -7,7 +7,7 @@ This directory contains the documentation for `rpc-anywhere`.
 - [Bridging transports](./3-bridging-transports.md)
 - [Creating a custom transport](./4-creating-a-custom-transport.md)
 
-The API reference is available at [tsdocs.dev](https://tsdocs.dev/docs/rpc-anywhere/).
+The API reference is available at [jsdocs.io](https://www.jsdocs.io/package/rpc-anywhere).
 
 <div align="right">
 

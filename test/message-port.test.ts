@@ -1,8 +1,8 @@
 import { expect, mock, spyOn, test } from "bun:test";
 
-import { createRPC } from "../create-rpc.js";
-import { createTransportFromMessagePort } from "../transports/message-port.js";
-import { type RPCSchema } from "../types.js";
+import { createRPC } from "../src/create-rpc.ts";
+import { createTransportFromMessagePort } from "../src/transports/message-port.ts";
+import { type RPCSchema } from "../src/types.ts";
 
 type Schema = RPCSchema<{ requests: { hi: { response: string } } }>;
 
@@ -25,10 +25,11 @@ test.each(["this", "another"])("ports from %s window are started", (from) => {
 
 test("an unrelated `start` function is not called", () => {
   const start = mock(() => {});
-  const fakeWindow = Object.assign(new EventTarget(), { start });
-  createTransportFromMessagePort(
-    fakeWindow as unknown as Window,
-  ).registerHandler?.(() => {});
+  const fakeWindow = Object.assign(new EventTarget(), {
+    start,
+    postMessage() {},
+  });
+  createTransportFromMessagePort(fakeWindow).registerHandler?.(() => {});
   expect(start).not.toHaveBeenCalled();
 });
 

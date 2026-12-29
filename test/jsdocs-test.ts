@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import { createRPC } from "../create-rpc.js";
-import { type RPCSchema } from "../types.js";
+/* eslint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-unused-expressions */
+import { createRPC } from "../src/create-rpc.ts";
+import { type RPCSchema } from "../src/types.ts";
 
 /* IMPORTANT: this test is NOT automatic.
 

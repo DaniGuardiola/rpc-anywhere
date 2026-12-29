@@ -4,9 +4,9 @@ import {
   createRPC,
   createRPCRequestHandler,
   type RPCSchema,
-} from "../src/index.js"; // "rpc-anywhere"
+} from "../src/index.ts"; // "rpc-anywhere"
 // import the parent (remote) schema
-import { type ParentSchema } from "./parent.js";
+import { type ParentSchema } from "./parent.ts";
 
 // grab some elements and prepare some stuff
 const syncedInputEl = el<HTMLInputElement>("synced-input");
@@ -90,7 +90,7 @@ async function main() {
   });
 }
 
-main();
+void main();
 
 // non-demo stuff - you can ignore this :)
 // ---------------------------------------
@@ -106,7 +106,7 @@ function updateButtonColor(color?: Color) {
   const currentClass = colorToClass[currentColor as Color];
   const nextColor =
     color ??
-    colors[(colors.indexOf(currentColor as Color) + 1) % colors.length];
+    colors[(colors.indexOf(currentColor as Color) + 1) % colors.length]!;
   const nextClass = colorToClass[nextColor];
   coloredButtonEl.dataset.color = nextColor;
   coloredButtonEl.classList.remove(currentClass);

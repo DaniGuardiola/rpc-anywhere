@@ -4,9 +4,9 @@ import {
   createRPC,
   createRPCRequestHandler,
   type RPCSchema,
-} from "../src/index.js"; // "rpc-anywhere"
+} from "../src/index.ts"; // "rpc-anywhere"
 // import the iframe (remote) schema
-import { type IframeSchema } from "./iframe.js";
+import { type IframeSchema } from "./iframe.ts";
 
 // grab some elements
 const iframeEl = el<HTMLIFrameElement>("iframe");
@@ -77,7 +77,7 @@ async function main() {
   });
 }
 
-main();
+void main();
 
 type StoryDetails = {
   /** The name of the village where the story is set. */

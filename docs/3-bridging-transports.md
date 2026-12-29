@@ -30,9 +30,7 @@ To achieve this, we need two kinds of things:
 - RPC instances in the server and the iframe. RPC instances are created with `createRPC`.
 - "Bridges" that connect the main script with the renderer, and the renderer with the iframe. Bridges between transports can be created using `createTransportBridge`.
 
-This is how it'd look in practice (simplified):
-
-<!-- TODO: update transport APIs when they actually, finally exist lol -->
+This is how it'd look in practice (simplified). The WebSocket and Electron transports don't come with RPC Anywhere, so you'd have to [create them](./4-creating-a-custom-transport.md):
 
 ```ts
 // server.ts
@@ -51,17 +49,13 @@ bridge.start();
 // renderer.ts
 const bridge = createTransportBridge(
   createTransportFromElectronIpcRenderer(ipcRenderer),
-  createTransportFromMessagePort(window, {
-    remotePort: iframe.contentWindow!,
-  }),
+  await createIframeTransport(iframe),
 );
 bridge.start();
 
 // iframe.ts
 const iframeRPC = createRPC<IframeSchema, ServerSchema>({
-  transport: createTransportFromMessagePort(window, {
-    remotePort: window.parent,
-  }),
+  transport: await createIframeParentTransport(),
   // ...
 });
 ```

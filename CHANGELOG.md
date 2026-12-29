@@ -1,5 +1,39 @@
 # RPC Anywhere
 
+## 2.0.0
+
+### Major Changes
+
+- Returning `rpc.request` or `rpc.send` from an async function works. Before, it hung and sent a request or a message called `then`.
+  
+  If you have a request or a message called `then`, use `rpc.request("then", params)` or `rpc.send("then", payload)`. `rpc.request.then` and `rpc.send.then` don't exist anymore, also in the types.
+- The package is now ESM only. In Node.js, it needs version 22.12 or later, which can also load ES modules with `require()`. If you use a tool that can't, switch to `import()`.
+  
+  TypeScript files that compile to CommonJS with `"module": "nodenext"` need TypeScript 5.8 or later. In Jest, set `transformIgnorePatterns` to `["/node_modules/(?!(.pnpm|rpc-anywhere)/)"]`, so that Babel transforms the package. The Babel config has to be a `babel.config.js`.
+- Iframes only accept connections from their parent window. Before, any other window that could reach the iframe was able to connect first. If you connect to an iframe from a window that is not its direct parent, use `createTransportFromMessagePort` instead.
+  
+  There is also a new `allowedOrigin` option in `createIframeParentTransport`, to choose which sites can connect: `createIframeParentTransport({ allowedOrigin: "https://example.com" })`.
+- Messages that don't have the format of an RPC message are ignored. Before, each one was an unhandled error, for example when something else used the same window, and some could settle a request. The `onReceive` debug hook is not called for them either. If other code sends messages with the same format, use the `transportId` or `filter` options.
+- `createServerRPC` now returns only what a server can do. `request`, `addMessageListener` and the like are gone from its type. There was nothing to use them with, because the schema of a client is empty. If you use them, switch to `createRPC` with a schema for each end.
+- Importing the package no longer adds browser types to your project, and it has no dependencies. Before, `Window`, `document`, `importScripts` and others were available everywhere, even in Bun or Node.js projects. ([#31](https://github.com/DaniGuardiola/rpc-anywhere/issues/31))
+  
+  If your code uses browser APIs and stops type checking, add `"dom"` to `lib` in your `tsconfig.json`. If it uses `browser` or `chrome` types from an extension, install `@types/webextension-polyfill` or `@types/chrome`.
+  
+  Transports now accept any object with the right methods, and all of them are still exported from `rpc-anywhere`. In a `filter`, the event only has the properties of a `MessageEvent` (`data`, `origin`, `source`, `ports` and `lastEventId`). To use others, annotate it: `filter: (event: MessageEvent) => ...`. In the browser extension transport, the `port` that `filter` receives only has `name`, `sender`, `postMessage` and `onMessage`, and you can annotate it with the type from your extension types in the same way.
+  
+  `createTransportFromMessagePort` needs an object with `postMessage`, or the `remotePort` option. For example, `navigator.serviceWorker` can only receive messages, so passing it alone is now a type error. Before, it failed when something was sent.
+
+### Minor Changes
+
+- You can set `maxRequestTime` for only one request: `rpc.request("name", params, { maxRequestTime: 5000 })`.
+
+### Patch Changes
+
+- `filter` and `transportId` can be used together. Before, every message was an unhandled error.
+- Requests can no longer call what every object inherits. For example, `rpc.request("toString")` succeeded in the other end. Now it is rejected, or handled by the `_` fallback, like any other request without a handler.
+- A `maxRequestTime` of more than 24 days works. Before, requests timed out immediately.
+- When a message listener throws, the others are still called. The error is still reported as an unhandled rejection.
+
 ## 1.7.1
 
 ### Patch Changes

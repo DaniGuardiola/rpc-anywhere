@@ -12,63 +12,37 @@ An RPC transport is the channel through which messages are sent and received bet
 - Provide a `registerHandler` method that takes ("registers") a callback and calls it whenever a message is received from the other endpoint.
 - Provide an `unregisterHandler` method that removes or deactivates the previously set handler. This might be necessary if the transport is updated at runtime (through `rpc.setTransport(transport)`), as it is called as a way to clean up the previous transport's handler before registering the new handler.
 
-A transport object looks like this:
+For example, this is a transport for a `WebSocket`:
 
 ```ts
-const transport = {
-  send(message) {
-    // send the message
-  },
-  registerHandler(handler) {
-    // register the handler
-  },
-  unregisterHandler() {
-    // unregister the handler
-  },
-};
-```
+import type { RPCTransport } from "rpc-anywhere";
 
-Normally, it is a good idea to define a function that creates the transport, because it allows the user to create multiple transports with potentially different configurations, as well as providing a local scope which is useful for unregistering the handler at a later time (as we'll see below).
-
-Let's update the previous snippet to turn it into a function, and add a fictional `channel` object that contains the `postMessage`, `addMessageListener` and `removeMessageListener` methods for the sake of example:
-
-```ts
-function createMyCustomTransport(channel: ExampleChannel): RPCTransport {
-  let handler: MessageHandler | null = null;
+export function createTransportFromWebSocket(socket: WebSocket): RPCTransport {
+  let listener: ((event: MessageEvent<string>) => void) | undefined;
   return {
     send(message) {
-      channel.postMessage(message);
+      socket.send(JSON.stringify(message));
     },
     registerHandler(handler) {
-      channel.addMessageListener((message) => handler(message));
-    },
-  };
-}
-```
-
-Notice how there is no way to unregister the handler. If the user decides to replace the transport at runtime, the previous transport's handler will still be active. To prevent this, we can use a local variable to store the listener, so that we can remove it later:
-
-```ts
-function createMyCustomTransport(channel: ExampleChannel): RPCTransport {
-  let listener: ExampleMessageListener | null = null;
-  return {
-    send(message) {
-      channel.postMessage(message);
-    },
-    registerHandler(handler) {
-      listener = (message) => handler(message);
-      channel.addMessageListener(listener);
+      listener = (event) => handler(JSON.parse(event.data));
+      socket.addEventListener("message", listener);
     },
     unregisterHandler() {
-      if (listener) channel.removeMessageListener(listener);
+      if (listener) socket.removeEventListener("message", listener);
     },
   };
 }
 ```
 
-There is an additional consideration that might or might not apply depending on the context: certain ways to send and receive message can be used by multiple sources, like other transports, libraries, user code, etc. This can result in issues because the transport might receive messages that are not meant for it.
+It is a function, so each transport has its own `listener` variable. `unregisterHandler` needs it to remove the listener later.
 
-For example, an iframe can communicate with its parent window using `parentWindow.postMessage(message)`, which is then received by the parent window through `window.addEventListener("message", handler)`. If multiple sources fire `message` events in the same window, the handler will be called for all of them, even if they are not meant for the transport.
+This one sends everything as JSON, so it only supports what JSON does. Messages are plain objects, and what you pass as parameters, responses and message contents is inside of them as is. Also, `send` fails until the socket is open, so wait for its `open` event before you send anything.
+
+Depending on the context, there is something else to consider: certain ways to send and receive messages can be used by multiple sources, like other transports, libraries, user code, etc. This can result in issues because the transport might receive messages that are not meant for it.
+
+For example, an iframe can send messages to its parent window with `window.parent.postMessage(message)`, and the parent window receives them with `window.addEventListener("message", handler)`. If multiple sources send messages to the same window, the handler will be called for all of them, even if they are not meant for the transport.
+
+RPC instances ignore messages that don't look like the ones from another RPC instance, but they can't tell two RPC connections apart.
 
 There are many ways to solve this problem, like including a unique ID in messages or filtering by checking some contextual information (e.g. a window message event's `origin` property). If you think this might be relevant for your transport, consider adding some way to differentiate a transport's messages from others.
 

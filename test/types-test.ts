@@ -1,6 +1,7 @@
-import { createRPCRequestHandler } from "../create-request-handler.js";
-import { createRPC } from "../create-rpc.js";
-import { type EmptyRPCSchema, type RPCSchema } from "../types.js";
+/* eslint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-unused-expressions, @typescript-eslint/require-await */
+import { createRPCRequestHandler } from "../src/create-request-handler.ts";
+import { createRPC, createServerRPC } from "../src/create-rpc.ts";
+import { type EmptyRPCSchema, type RPCSchema } from "../src/types.ts";
 
 type ExampleSchema = RPCSchema<{
   requests: {
@@ -55,6 +56,23 @@ rpc.send.undefinedMessage();
 rpc.send("undefinedMessage", { a: 1, b: "2" });
 // @ts-expect-error - Expected error.
 rpc.send.undefinedMessage({ a: 1, b: "2" });
+
+// - names that proxies can't have
+
+const thenRPC =
+  createRPC<
+    RPCSchema<{ requests: { then: void }; messages: { then: void } }>
+  >();
+thenRPC.request("then");
+thenRPC.send("then");
+// @ts-expect-error - Expected error.
+thenRPC.request.then();
+// @ts-expect-error - Expected error.
+thenRPC.requestProxy.then();
+// @ts-expect-error - Expected error.
+thenRPC.send.then();
+// @ts-expect-error - Expected error.
+thenRPC.sendProxy.then();
 
 // handling requests
 // -----------------
@@ -191,17 +209,17 @@ rpc.removeMessageListener("message1", (params: { a: number; b: number }) => {
   params.a;
   params.b;
 });
-// @ts-expect-error - Expected error.
 rpc.addMessageListener(
   "message1",
+  // @ts-expect-error - Expected error.
   (params: { a: number; b: string; extra: any }) => {
     params.a;
     params.b;
   },
 );
-// @ts-expect-error - Expected error.
 rpc.removeMessageListener(
   "message1",
+  // @ts-expect-error - Expected error.
   (params: { a: number; b: string; extra: any }) => {
     params.a;
     params.b;
@@ -260,6 +278,17 @@ rpc.request.method4();
 rpc.request("method4", "hello");
 // @ts-expect-error - Expected error.
 rpc.request.method4("hello");
+
+// - request options
+
+rpc.request("method1", { a: 1, b: "2" }, { maxRequestTime: 1 });
+rpc.request("method3", "hello", { maxRequestTime: 1 });
+rpc.request("method3", undefined, { maxRequestTime: 1 });
+rpc.request("method4", undefined, { maxRequestTime: 1 });
+// @ts-expect-error - Expected error.
+rpc.request("method1", { a: 1, b: "2" }, { unknown: 1 });
+// @ts-expect-error - Expected error.
+rpc.request("method4", { maxRequestTime: 1 });
 
 // - request return types
 
@@ -521,6 +550,19 @@ createRPC<NoMessagesSchema>({
   requestHandler: {},
 });
 
+// -----------
+
+const serverRPC = createServerRPC<RequestsAndMessagesSchema>({
+  requestHandler: {},
+});
+
+serverRPC.setRequestHandler({});
+serverRPC.send.message();
+// @ts-expect-error - Expected error.
+serverRPC.request;
+// @ts-expect-error - Expected error.
+serverRPC.addMessageListener;
+
 // createRPCRequestHandler and schema inference
 // --------------------------------------------
 
@@ -543,7 +585,7 @@ const requestHandler = createRPCRequestHandler({
 
 type InferredSchema = RPCSchema<void, typeof requestHandler>;
 
-const rpc5 = createRPC<InferredSchema>();
+const rpc5 = createRPC<InferredSchema>({ requestHandler });
 
 rpc5.request("method1", { a: 1, b: "2" });
 rpc5.request.method1({ a: 1, b: "2" });

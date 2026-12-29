@@ -1,13 +1,24 @@
-import { type Browser, type Chrome } from "browser-namespace";
-
 import {
   rpcTransportMessageIn,
   rpcTransportMessageOut,
   type RPCTransportOptions,
-} from "../transport-utils.js";
-import { type RPCTransport } from "../types.js";
+} from "../transport-utils.ts";
+import { type RPCTransport } from "../types.ts";
 
-type Port = Browser.Runtime.Port | Chrome.runtime.Port;
+/**
+ * A
+ * [`runtime.Port`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/Port)
+ * from a browser extension.
+ */
+export type RPCBrowserRuntimePort = {
+  name: string;
+  sender?: any;
+  postMessage(message: any): void;
+  onMessage: {
+    addListener(listener: (message: any, port: any) => void): void;
+    removeListener(listener: (message: any, port: any) => void): void;
+  };
+};
 
 /**
  * Options for the browser runtime port transport.
@@ -26,7 +37,7 @@ export type RPCBrowserRuntimePortTransportOptions = Pick<
    * as arguments. For example, messages can be filtered
    * based on `port.name` or `port.sender`.
    */
-  filter?: (message: any, port: Browser.Runtime.Port) => boolean;
+  filter?(this: void, message: any, port: RPCBrowserRuntimePort): boolean;
 };
 
 /**
@@ -38,23 +49,25 @@ export function createTransportFromBrowserRuntimePort(
   /**
    * The browser runtime port.
    */
-  port: Port,
+  port: RPCBrowserRuntimePort,
   /**
    * Options for the browser runtime port transport.
    */
   options: RPCBrowserRuntimePortTransportOptions = {},
 ): RPCTransport {
-  const { transportId, filter } = options;
-  let transportHandler: ((message: any, port: Port) => void) | undefined;
+  options = { ...options }; // the object can be reused with other options
+  const { filter } = options;
+  let transportHandler:
+    ((message: any, port: RPCBrowserRuntimePort) => void) | undefined;
   return {
     send(data) {
-      port.postMessage(rpcTransportMessageOut(data, { transportId }));
+      port.postMessage(rpcTransportMessageOut(data, options));
     },
     registerHandler(handler) {
       transportHandler = (message, port) => {
         const [ignore, data] = rpcTransportMessageIn(message, {
-          transportId,
-          filter: () => filter?.(message, port as Browser.Runtime.Port),
+          ...options,
+          filter: () => filter?.(message, port),
         });
         if (ignore) return;
         handler(data);
@@ -66,5 +79,3 @@ export function createTransportFromBrowserRuntimePort(
     },
   };
 }
-
-// TODO: browser runtime port transport tests.

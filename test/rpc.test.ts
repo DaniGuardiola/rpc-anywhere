@@ -2,19 +2,21 @@ import { runInNewContext } from "node:vm";
 
 import { expect, spyOn, test } from "bun:test";
 
-import { createRPC } from "../create-rpc.js";
-import { createTransportFromMessagePort } from "../transports/message-port.js";
+import { createRPC } from "../src/create-rpc.ts";
+import { createTransportFromMessagePort } from "../src/transports/message-port.ts";
 import {
   type RPCMessageHandlerFn,
+  type RPCTransportHandler,
   type WildcardRPCMessageHandlerFn,
-} from "../types.js";
+} from "../src/types.ts";
 import {
   createTestRPCs,
   DEFAULT_MAX_TIME,
   delay,
+  type Schema1,
   type Schema2,
   TIMEOUT_ACCEPTABLE_MARGIN,
-} from "./utils.js";
+} from "./utils.ts";
 
 test("request() returns the right values", async () => {
   const { rpc1, rpc2 } = createTestRPCs();
@@ -287,6 +289,23 @@ test("wildcard message handler works", async () => {
   expect(lastPayloadReceived).toBe("third");
 });
 
+test("a listener that throws doesn't stop the others", async () => {
+  // in another process because `bun test` fails when there are unhandled errors
+  const script = `
+    import { createTestRPCs } from "./utils.ts";
+    process.on("unhandledRejection", (error) => console.log(error.message));
+    const { rpc1, rpc2 } = createTestRPCs();
+    rpc1.addMessageListener("*", () => { throw new Error("error 1"); });
+    rpc1.addMessageListener("message2", () => { throw new Error("error 2"); });
+    rpc1.addMessageListener("message2", (payload) => console.log(payload));
+    rpc2.send.message2("second");
+  `;
+  const output = await Bun.$`${process.execPath} -e ${script}`
+    .cwd(import.meta.dir)
+    .text();
+  expect(output).toBe("second\nerror 1\nerror 2\n");
+});
+
 test("proxy object works for requests and messages", async () => {
   const { rpc1, rpc2 } = createTestRPCs();
 
@@ -333,5 +352,113 @@ test("proxy object works for requests and messages", async () => {
   expect(received2).toBe(2);
 });
 
-// TODO: find a way to run these tests with all actual transports too.
-// TODO: maxRequestTime tests.
+test("a request can have its own maxRequestTime", async () => {
+  const slowRequest = (
+    options: { maxRequestTime?: number },
+    requestOptions?: { maxRequestTime?: number },
+  ) => {
+    const { port1, port2 } = new MessageChannel();
+    createRPC<Schema2>({
+      transport: createTransportFromMessagePort(port1),
+      requestHandler: { method2: ({ b }) => delay(50).then(() => b) },
+    });
+    return createRPC<Schema2>({
+      transport: createTransportFromMessagePort(port2),
+      ...options,
+    }).request("method2", { b: "hello" }, requestOptions);
+  };
+  const timedOut = "timed out";
+  await expect(slowRequest({ maxRequestTime: 10 })).rejects.toThrow(timedOut);
+  await expect(slowRequest({}, { maxRequestTime: 10 })).rejects.toThrow(
+    timedOut,
+  );
+  for (const maxRequestTime of [500, Infinity])
+    expect(await slowRequest({ maxRequestTime: 10 }, { maxRequestTime })).toBe(
+      "hello",
+    );
+});
+
+test("maxRequestTime can be longer than what setTimeout supports", async () => {
+  const maxTimeout = 2 ** 31 - 1;
+  const delays: number[] = [];
+  let runTimeout = () => {};
+  const setTimeout = spyOn(globalThis, "setTimeout").mockImplementation(((
+    callback: () => void,
+    ms: number,
+  ) => {
+    delays.push(ms);
+    runTimeout = callback;
+  }) as unknown as typeof globalThis.setTimeout);
+  try {
+    const request = createRPC<Schema2>({
+      transport: { send() {} },
+      maxRequestTime: maxTimeout * 2 + 5,
+    }).request.timesOut();
+    runTimeout();
+    runTimeout();
+    expect(delays).toEqual([maxTimeout, maxTimeout, 5]);
+    runTimeout();
+    await expect(request).rejects.toThrow("timed out");
+  } finally {
+    setTimeout.mockRestore();
+  }
+});
+
+test("proxies can be returned from async functions", async () => {
+  const { rpc1 } = createTestRPCs();
+  expect(await Promise.resolve(rpc1.request)).toBe(rpc1.request);
+  expect(await Promise.resolve(rpc1.send)).toBe(rpc1.send);
+});
+
+test("requests can't call what every object inherits", async () => {
+  const { rpc1, rpc2 } = createTestRPCs();
+  const request = rpc1.request as (method: string) => Promise<unknown>;
+  for (const method of ["toString", "constructor", "__proto__"]) {
+    rpc2.setRequestHandler({});
+    await expect(request(method)).rejects.toThrow("has no handler");
+    rpc2.setRequestHandler({ _: () => "fallback" });
+    expect(await request(method)).toBe("fallback");
+  }
+
+  rpc2.setRequestHandler({ toString: () => "own" } as object);
+  expect(await request("toString")).toBe("own");
+
+  class Handler {
+    method2() {
+      return "from a class";
+    }
+  }
+  rpc2.setRequestHandler(new Handler());
+  expect(await request("method2")).toBe("from a class");
+});
+
+test("messages that were not sent by an RPC are ignored", async () => {
+  let handler: RPCTransportHandler | undefined;
+  const received: unknown[] = [];
+  const rpc = createRPC<Schema1, Schema2>({
+    transport: {
+      send() {},
+      registerHandler: (newHandler) => (handler = newHandler),
+    },
+    _debugHooks: { onReceive: (packet) => received.push(packet) },
+  });
+  rpc.addMessageListener("*", (name) => received.push(name));
+  const request = rpc.request.method2({ b: "hello" });
+
+  for (const message of [
+    null,
+    undefined,
+    "text",
+    {},
+    { type: "message" },
+    { type: "other", id: 1 },
+    { type: "request", id: 1 },
+    { type: "response", id: 1, result: "from something else" },
+    { type: "response", id: "1", success: true },
+  ])
+    await Promise.resolve(handler?.(message));
+  expect(received).toEqual([]);
+
+  handler?.({ type: "response", id: 1, success: true, payload: "hello" });
+  expect(await request).toBe("hello");
+});
