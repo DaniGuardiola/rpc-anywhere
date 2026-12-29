@@ -1,5 +1,21 @@
 # RPC Anywhere
 
+## 1.7.1
+
+### Patch Changes
+
+Compatible with 1.7.0 on the other end of the connection.
+
+- Fix: requests are rejected right away when the handler throws something other than a local `Error` (a string, an error from another window or `vm` context...), or when its response can't be sent (e.g. it contains a function). Before, they timed out, with an unhandled rejection in the handler's end, which is the one that needs 1.7.1. ([#33](https://github.com/DaniGuardiola/rpc-anywhere/issues/33), based on the work of horror894 in [#34](https://github.com/DaniGuardiola/rpc-anywhere/pull/34))
+- Fix: memory leak in the end that makes requests. Every request was kept in memory after it finished. ([#33](https://github.com/DaniGuardiola/rpc-anywhere/issues/33), also based on the work of horror894)
+- Fix: `createIframeTransport` works with cross-origin iframes that have already loaded, instead of throwing a `SecurityError`. ([#29](https://github.com/DaniGuardiola/rpc-anywhere/issues/29))
+- Fix: iframe transports keep the messages that arrive before they are passed to an RPC instance, on both ends.
+- Fix: `addMessageListener`, `request` and other methods are no longer missing from the types in projects without `strictNullChecks`. ([#28](https://github.com/DaniGuardiola/rpc-anywhere/issues/28))
+- Fix: `createTransportFromMessagePort` starts `MessagePort`s, so calling `port.start()` is not necessary anymore.
+- Fix: `0` and `""` work as a `transportId`. Both ends need 1.7.1 for this one.
+- Fix: calling `start()` twice on a transport bridge no longer duplicates messages.
+- Fix: type errors in the README example, and wrong `createTransportFromMessagePort` calls and a missing variable in the documentation.
+
 ## 1.7.0
 
 ### Minor Changes

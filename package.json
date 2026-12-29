@@ -1,20 +1,25 @@
 {
   "name": "rpc-anywhere",
   "description": "Create a type-safe RPC anywhere.",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "author": {
     "email": "hi@daniguardio.la",
     "name": "Dani Guardiola",
     "url": "https://dio.la/"
   },
   "license": "MIT",
+  "homepage": "https://github.com/DaniGuardiola/rpc-anywhere#readme",
+  "bugs": "https://github.com/DaniGuardiola/rpc-anywhere/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DaniGuardiola/rpc-anywhere.git"
+  },
   "type": "module",
   "files": [
     "dist"
   ],
   "scripts": {
     "prepare": "tshy",
-    "publish": "changeset publish",
     "test": "bun test src/tests",
     "build-demo:js": "bun build demo/*.ts --outdir ./demo",
     "build-demo:css": "tailwindcss -i demo/tailwind.css -o demo/style.css",
@@ -29,7 +34,7 @@
     "browser-namespace": "^1.4.0"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.27.1",
+    "@changesets/cli": "^3.2.0",
     "@typescript-eslint/eslint-plugin": "^7.1.0",
     "@typescript-eslint/parser": "^7.1.0",
     "bun-types": "latest",

@@ -96,11 +96,13 @@ Create transports that enable communication between an iframe and its parent win
 
 These functions are asynchronous because the following steps need to be followed to establish the connection:
 
-1. The parent window waits for the iframe element and content to load, and then sends an "initialization" message to the iframe along with a message port.
+1. The parent window waits for the iframe to load, and then sends an "initialization" message to it along with a message port. With a cross-origin iframe, it can't know if it has already loaded, so it also sends one right away.
 2. The child iframe waits for the "initialization" message, stores the port for future use by the transport, and sends a "ready" message back to the parent window.
-3. The parent window waits for the "ready" message.
+3. The parent window waits for the "ready" message, and uses the port it came through.
 
 This process ensures that the connection is established and ready to use before creating the transports at both ends. Once completed, the transport can be immediately used.
+
+The iframe has to call `createIframeParentTransport` before it finishes loading, for example at the top level of its script. If it calls it later, the promise of `createIframeTransport` can stay pending.
 
 Using the `transportId` option is recommended to avoid potential conflicts with other messages. It must be unique and match on both ends. If security is a concern, the [`targetOrigin`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin) option should be set to the expected origin of the iframe.
 
@@ -343,7 +345,7 @@ Works with [`MessagePort`](https://developer.mozilla.org/en-US/docs/Web/API/Mess
 
 In most cases, all inbound and outbound messages are handled by the same port. However, in some cases, inbound messages are handled by one port, and outbound messages are sent to another. For example, this is the case for parent and iframe windows, where messages are received by the parent's window (`window.addEventListener("message", listener)`) but sent through the iframe's window (`iframe.contentWindow.postMessage(message)`).
 
-In those cases, you can use the `remotePort` option to specify the port that outgoing messages will be sent to.
+In those cases, you can use the `remotePort` option to specify the port that outgoing messages will be sent to. Messages sent to a window this way only arrive if it has the same origin. For cross-origin iframes, use `createIframeTransport` and `createIframeParentTransport`.
 
 When creating an RPC connection through message ports, you have to consider the following:
 

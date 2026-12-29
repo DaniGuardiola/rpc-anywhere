@@ -307,13 +307,19 @@ To provide a transport to an RPC instance pass it to `createRPC` as the `transpo
 
 ```ts
 const rpc = createRPC<LocalSchema, RemoteSchema>({
-  transport: createTransportFromMessagePort(window, iframe.contentWindow),
+  transport: createTransportFromMessagePort(window, {
+    remotePort: iframe.contentWindow!,
+  }),
 });
 
 // or
 
 const rpc = createRPC<LocalSchema, RemoteSchema>();
-rpc.setTransport(createTransportFromMessagePort(window, iframe.contentWindow));
+rpc.setTransport(
+  createTransportFromMessagePort(window, {
+    remotePort: iframe.contentWindow!,
+  }),
+);
 ```
 
 Keep in mind that if the transport is set lazily, the RPC instance will be unusable until then.

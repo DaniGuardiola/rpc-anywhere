@@ -133,10 +133,15 @@ function updateIframeSize() {
   iframeEl.style.height = `${size + 4}px`;
 }
 
-iframeEl.addEventListener("load", () => {
-  updateIframeSize();
-  window.addEventListener("resize", updateIframeSize);
-});
+function watchIframeSize() {
+  const sizerEl = iframeEl.contentDocument?.querySelector("#sizer");
+  if (!sizerEl) return false;
+  new ResizeObserver(updateIframeSize).observe(sizerEl);
+  return true;
+}
+
+// the iframe might have loaded before this script
+if (!watchIframeSize()) iframeEl.addEventListener("load", watchIframeSize);
 
 function renderStory({
   villageName,
@@ -219,7 +224,6 @@ const parentLogsClearEl = el<HTMLDivElement>("parent-logs-clear");
 const iframeLogsClearEl = el<HTMLDivElement>("iframe-logs-clear");
 function _debugOnSend(packet: _RPCPacket) {
   console.log("[parent] sent", packet);
-  setTimeout(updateIframeSize, 100); // hack ¯\_(ツ)_/¯
   (window as any)._debugAppendMessage("send", parentLogsEl, packet);
 }
 function _debugOnReceive(packet: _RPCPacket) {

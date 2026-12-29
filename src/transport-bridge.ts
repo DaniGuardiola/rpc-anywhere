@@ -33,6 +33,7 @@ export function createTransportBridge(
 
   return {
     start() {
+      if (cleanUpAToB || cleanUpBToA) return;
       cleanUpAToB = unidirectionalBridge(transportA, transportB);
       cleanUpBToA = unidirectionalBridge(transportB, transportA);
     },

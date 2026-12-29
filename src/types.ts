@@ -359,17 +359,17 @@ type ResolvedRPCSchema<
   /**
    * A schema for requests.
    */
-  requests: RequestHandler extends RPCRequestHandlerObject
-    ? RPCRequestSchemaFromHandler<RequestHandler>
-    : undefined extends InputSchema["requests"]
-      ? BaseRPCRequestsSchema
-      : NonNullable<InputSchema["requests"]>;
+  requests: RequestHandler extends undefined
+    ? InputSchema extends { requests: RPCRequestsSchema }
+      ? InputSchema["requests"]
+      : BaseRPCRequestsSchema
+    : RPCRequestSchemaFromHandler<NonNullable<RequestHandler>>;
   /**
    * A schema for messages.
    */
-  messages: undefined extends InputSchema["messages"]
-    ? BaseRPCMessagesSchema
-    : NonNullable<InputSchema["messages"]>;
+  messages: InputSchema extends { messages: RPCMessagesSchema }
+    ? InputSchema["messages"]
+    : BaseRPCMessagesSchema;
 };
 /**
  * A schema for requests and messages.
