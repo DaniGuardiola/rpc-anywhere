@@ -1,28 +1,54 @@
 name: Publish
 on:
   push:
-    branches:
-      - "main"
+    branches: [main]
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max # by default, a newer push would cancel a release that is waiting
 
 jobs:
-  publish:
+  # With pending changesets: opens or updates the "Version Packages" pull request.
+  version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
     steps:
-      - uses: actions/checkout@v3
-      - uses: oven-sh/setup-bun@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: latest
-      - uses: actions/setup-node@v3
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: 16.x
-      - run: bun install --frozen-lockfile --ignore-scripts
-      - name: Create release pull request or publish
-        id: changesets
-        uses: changesets/action@v1
+          no-cache: true # other workflows can write to the cache
+      - run: bun ci --ignore-scripts
+      - id: mode
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+      - if: steps.mode.outputs.mode == 'version'
+        uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
+  # Without changesets, when the version in package.json isn't on npm yet: publishes it.
+  publish:
+    needs: version
+    if: needs.version.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    environment: npm # only main can use it, and npm only trusts jobs that do
+    permissions:
+      contents: write # tag and GitHub release
+      id-token: write # npm trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          publish: bun run release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true # other workflows can write to the cache
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # trusted publishing needs npm 11.5.1 or later
+      - run: bun ci --ignore-scripts
+      - uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
