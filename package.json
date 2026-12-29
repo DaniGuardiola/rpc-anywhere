@@ -1,6 +1,6 @@
 {
   "name": "rpc-anywhere",
-  "version": "1.7.1",
+  "version": "2.0.0",
   "description": "Call functions in an iframe, a worker or a browser extension as if they were local, with types on both sides.",
   "keywords": [
     "rpc",
